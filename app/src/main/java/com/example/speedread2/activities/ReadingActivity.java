@@ -36,6 +36,8 @@ import com.example.speedread2.dao.QuestionDao;
 import com.example.speedread2.dao.TextDao;
 import com.example.speedread2.database.entities.Question;
 import com.example.speedread2.database.entities.Text;
+import com.example.speedread2.speech.AndroidSpeechEngine;
+import com.example.speedread2.speech.SpeechEngine;
 import com.example.speedread2.speech.VoskManager;
 import com.example.speedread2.speech.VoskModelLoader;
 import com.example.speedread2.speech.VoskModelState;
@@ -67,6 +69,8 @@ public class ReadingActivity extends AppCompatActivity {
     
     private VoskManager voskManager;
     private Model voskModel;
+    private AndroidSpeechEngine fallbackSpeechEngine;
+    private boolean isUsingFallbackEngine = false;
     private boolean isModelReady = false;
     private boolean isModelLoading = false;
     private boolean isListening = false;
@@ -237,6 +241,11 @@ public class ReadingActivity extends AppCompatActivity {
                     voskManager.close();
                 }
                 voskManager = new VoskManager(voskModel, grammarSource, 16000, null);
+                if (fallbackSpeechEngine != null) {
+                    fallbackSpeechEngine.release();
+                    fallbackSpeechEngine = null;
+                }
+                isUsingFallbackEngine = false;
                 isModelReady = true;
                 runOnUiThread(() -> {
                     btnMicrophone.setEnabled(true);
@@ -249,12 +258,62 @@ public class ReadingActivity extends AppCompatActivity {
                 isModelReady = false;
                 Throwable error = ((VoskModelState.Error) state).getThrowable();
                 Log.e("ReadingActivity", "Ошибка загрузки Vosk модели", error);
+                initializeAndroidFallback();
                 runOnUiThread(() -> {
-                    btnMicrophone.setEnabled(false);
-                    Toast.makeText(this, "Не удалось загрузить модель распознавания", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "Vosk модель не найдена, включен стандартный режим распознавания", Toast.LENGTH_LONG).show();
                 });
             }
         });
+    }
+
+
+    private void initializeAndroidFallback() {
+        try {
+            if (fallbackSpeechEngine != null) {
+                fallbackSpeechEngine.release();
+            }
+
+            fallbackSpeechEngine = new AndroidSpeechEngine();
+            fallbackSpeechEngine.initialize(this, new SpeechEngine.Callback() {
+                @Override
+                public void onPartialText(String text) {
+                    runOnUiThread(() -> {
+                        if (currentLineIndex < lines.length) {
+                            highlightWordsInLine(text, false);
+                        }
+                    });
+                }
+
+                @Override
+                public void onFinalText(String text) {
+                    runOnUiThread(() -> handleFinalRecognition(text));
+                }
+
+                @Override
+                public void onError(String error) {
+                    Log.e("ReadingActivity", "Fallback speech error: " + error);
+                    runOnUiThread(() -> {
+                        if (isListening && currentLineIndex < lines.length) {
+                            highlightAllWordsRed();
+                            scheduleRestartListening(900);
+                        }
+                    });
+                }
+            }, new SpeechEngine.Config("ru-RU", 16000, "model-ru"));
+
+            isUsingFallbackEngine = true;
+            isModelReady = true;
+            runOnUiThread(() -> {
+                btnMicrophone.setEnabled(true);
+                btnMicrophone.setText(isReadingStarted ? "Остановить" : "Начать");
+            });
+        } catch (Exception e) {
+            Log.e("ReadingActivity", "Не удалось инициализировать fallback speech", e);
+            runOnUiThread(() -> {
+                btnMicrophone.setEnabled(false);
+                Toast.makeText(this, "Не удалось инициализировать распознавание речи", Toast.LENGTH_LONG).show();
+            });
+        }
     }
 
     private final VoskManager.Callback voskCallback = new VoskManager.Callback() {
@@ -582,8 +641,8 @@ public class ReadingActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isModelReady || voskManager == null) {
-            Toast.makeText(this, "Модель распознавания еще загружается", Toast.LENGTH_SHORT).show();
+        if (!isModelReady || (!isUsingFallbackEngine && voskManager == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
+            Toast.makeText(this, "Распознавание еще инициализируется", Toast.LENGTH_SHORT).show();
             initializeVosk();
             return;
         }
@@ -623,21 +682,30 @@ public class ReadingActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isModelReady || voskManager == null) {
-            Toast.makeText(this, "Модель распознавания еще загружается", Toast.LENGTH_SHORT).show();
+        if (!isModelReady || (!isUsingFallbackEngine && voskManager == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
+            Toast.makeText(this, "Распознавание еще инициализируется", Toast.LENGTH_SHORT).show();
             initializeVosk();
             return;
         }
 
         isListening = true;
-        voskManager.start(voskCallback);
-        Log.d("ReadingActivity", "Vosk распознавание запущено");
+        if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
+            fallbackSpeechEngine.startListening();
+            Log.d("ReadingActivity", "Fallback распознавание запущено");
+        } else if (voskManager != null) {
+            voskManager.start(voskCallback);
+            Log.d("ReadingActivity", "Vosk распознавание запущено");
+        }
     }
 
     private void scheduleRestartListening(long delayMs) {
         speechHandler.postDelayed(() -> {
-            if (isListening && isReadingStarted && !isSpeaking && voskManager != null) {
-                voskManager.stop();
+            if (isListening && isReadingStarted && !isSpeaking) {
+                if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
+                    fallbackSpeechEngine.stopListening();
+                } else if (voskManager != null) {
+                    voskManager.stop();
+                }
                 startListening();
             }
         }, delayMs);
@@ -646,7 +714,9 @@ public class ReadingActivity extends AppCompatActivity {
     private void stopListening() {
         if (isListening) {
             isListening = false;
-            if (voskManager != null) {
+            if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
+                fallbackSpeechEngine.stopListening();
+            } else if (voskManager != null) {
                 voskManager.stop();
             }
         }
@@ -659,7 +729,7 @@ public class ReadingActivity extends AppCompatActivity {
             setPlainText(lines[currentLineIndex]); // Устанавливаем обычный текст для новой строки
             
             // Продолжаем слушать для следующей строки
-            if (isListening && voskManager != null) {
+            if (isListening && ((isUsingFallbackEngine && fallbackSpeechEngine != null) || voskManager != null)) {
                 scheduleRestartListening(180);
             }
         } else {
@@ -746,6 +816,10 @@ public class ReadingActivity extends AppCompatActivity {
             voskManager.close();
             voskManager = null;
         }
+        if (fallbackSpeechEngine != null) {
+            fallbackSpeechEngine.release();
+            fallbackSpeechEngine = null;
+        }
         if (voskModel != null) {
             try {
                 voskModel.close();
@@ -761,8 +835,12 @@ public class ReadingActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (isListening && voskManager != null) {
-            voskManager.stop();
+        if (isListening) {
+            if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
+                fallbackSpeechEngine.stopListening();
+            } else if (voskManager != null) {
+                voskManager.stop();
+            }
             isListening = false;
         }
     }
