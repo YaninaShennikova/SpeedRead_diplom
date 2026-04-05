@@ -36,7 +36,6 @@ import com.example.speedread2.dao.QuestionDao;
 import com.example.speedread2.dao.TextDao;
 import com.example.speedread2.database.entities.Question;
 import com.example.speedread2.database.entities.Text;
-import com.example.speedread2.speech.AndroidSpeechEngine;
 import com.example.speedread2.speech.SherpaSpeechEngine;
 import com.example.speedread2.speech.SpeechEngine;
 
@@ -64,8 +63,6 @@ public class ReadingActivity extends AppCompatActivity {
     private ImageButton btnBack;
     
     private SherpaSpeechEngine sherpaSpeechEngine;
-    private AndroidSpeechEngine fallbackSpeechEngine;
-    private boolean isUsingFallbackEngine = false;
     private boolean isModelReady = false;
     private boolean isModelLoading = false;
     private boolean isListening = false;
@@ -240,27 +237,17 @@ public class ReadingActivity extends AppCompatActivity {
                 public void onError(String error) {
                     Log.e("ReadingActivity", "Sherpa error: " + error);
                     runOnUiThread(() -> {
-                        if (!isModelReady) {
-                            initializeAndroidFallback();
-                            Toast.makeText(ReadingActivity.this, "Sherpa модель не найдена, включен стандартный режим распознавания", Toast.LENGTH_LONG).show();
-                        } else if (isListening && currentLineIndex < lines.length) {
+                        if (isListening && currentLineIndex < lines.length) {
                             highlightAllWordsRed();
                             scheduleRestartListening(900);
                         }
                     });
                 }
-            }, new SpeechEngine.Config("ru-RU", 16000, "sherpa-ru"));
+            }, new SpeechEngine.Config("ru-RU", 16000, "sherpa/asr"));
 
             if (!sherpaSpeechEngine.isReady()) {
                 throw new IllegalStateException("Sherpa recognizer is not ready");
             }
-
-            if (fallbackSpeechEngine != null) {
-                fallbackSpeechEngine.release();
-                fallbackSpeechEngine = null;
-            }
-
-            isUsingFallbackEngine = false;
             isModelLoading = false;
             isModelReady = true;
             runOnUiThread(() -> {
@@ -271,57 +258,9 @@ public class ReadingActivity extends AppCompatActivity {
             isModelLoading = false;
             isModelReady = false;
             Log.e("ReadingActivity", "Ошибка загрузки Sherpa модели", error);
-            initializeAndroidFallback();
-            runOnUiThread(() -> Toast.makeText(this, "Sherpa модель не найдена, включен стандартный режим распознавания", Toast.LENGTH_LONG).show());
-        }
-    }
-
-
-    private void initializeAndroidFallback() {
-        try {
-            if (fallbackSpeechEngine != null) {
-                fallbackSpeechEngine.release();
-            }
-
-            fallbackSpeechEngine = new AndroidSpeechEngine();
-            fallbackSpeechEngine.initialize(this, new SpeechEngine.Callback() {
-                @Override
-                public void onPartialText(String text) {
-                    runOnUiThread(() -> {
-                        if (currentLineIndex < lines.length) {
-                            highlightWordsInLine(text, false);
-                        }
-                    });
-                }
-
-                @Override
-                public void onFinalText(String text) {
-                    runOnUiThread(() -> handleFinalRecognition(text));
-                }
-
-                @Override
-                public void onError(String error) {
-                    Log.e("ReadingActivity", "Fallback speech error: " + error);
-                    runOnUiThread(() -> {
-                        if (isListening && currentLineIndex < lines.length) {
-                            highlightAllWordsRed();
-                            scheduleRestartListening(900);
-                        }
-                    });
-                }
-            }, new SpeechEngine.Config("ru-RU", 16000, "sherpa-ru"));
-
-            isUsingFallbackEngine = true;
-            isModelReady = true;
-            runOnUiThread(() -> {
-                btnMicrophone.setEnabled(true);
-                btnMicrophone.setText(isReadingStarted ? "Остановить" : "Начать");
-            });
-        } catch (Exception e) {
-            Log.e("ReadingActivity", "Не удалось инициализировать fallback speech", e);
             runOnUiThread(() -> {
                 btnMicrophone.setEnabled(false);
-                Toast.makeText(this, "Не удалось инициализировать распознавание речи", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Не удалось инициализировать Sherpa: " + error.getMessage(), Toast.LENGTH_LONG).show();
             });
         }
     }
@@ -624,7 +563,7 @@ public class ReadingActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isModelReady || (!isUsingFallbackEngine && sherpaSpeechEngine == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
+        if (!isModelReady || sherpaSpeechEngine == null) {
             Toast.makeText(this, "Распознавание еще инициализируется", Toast.LENGTH_SHORT).show();
             initializeSherpa();
             return;
@@ -665,17 +604,14 @@ public class ReadingActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isModelReady || (!isUsingFallbackEngine && sherpaSpeechEngine == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
+        if (!isModelReady || sherpaSpeechEngine == null) {
             Toast.makeText(this, "Распознавание еще инициализируется", Toast.LENGTH_SHORT).show();
             initializeSherpa();
             return;
         }
 
         isListening = true;
-        if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
-            fallbackSpeechEngine.startListening();
-            Log.d("ReadingActivity", "Fallback распознавание запущено");
-        } else if (sherpaSpeechEngine != null) {
+        if (sherpaSpeechEngine != null) {
             sherpaSpeechEngine.startListening();
             Log.d("ReadingActivity", "Sherpa распознавание запущено");
         }
@@ -684,9 +620,7 @@ public class ReadingActivity extends AppCompatActivity {
     private void scheduleRestartListening(long delayMs) {
         speechHandler.postDelayed(() -> {
             if (isListening && isReadingStarted && !isSpeaking) {
-                if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
-                    fallbackSpeechEngine.stopListening();
-                } else if (sherpaSpeechEngine != null) {
+                if (sherpaSpeechEngine != null) {
                     sherpaSpeechEngine.stopListening();
                 }
                 startListening();
@@ -697,9 +631,7 @@ public class ReadingActivity extends AppCompatActivity {
     private void stopListening() {
         if (isListening) {
             isListening = false;
-            if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
-                fallbackSpeechEngine.stopListening();
-            } else if (sherpaSpeechEngine != null) {
+            if (sherpaSpeechEngine != null) {
                 sherpaSpeechEngine.stopListening();
             }
         }
@@ -712,7 +644,7 @@ public class ReadingActivity extends AppCompatActivity {
             setPlainText(lines[currentLineIndex]); // Устанавливаем обычный текст для новой строки
             
             // Продолжаем слушать для следующей строки
-            if (isListening && ((isUsingFallbackEngine && fallbackSpeechEngine != null) || sherpaSpeechEngine != null)) {
+            if (isListening && sherpaSpeechEngine != null) {
                 scheduleRestartListening(180);
             }
         } else {
@@ -799,10 +731,6 @@ public class ReadingActivity extends AppCompatActivity {
             sherpaSpeechEngine.release();
             sherpaSpeechEngine = null;
         }
-        if (fallbackSpeechEngine != null) {
-            fallbackSpeechEngine.release();
-            fallbackSpeechEngine = null;
-        }
         if (speechHandler != null) {
             speechHandler.removeCallbacksAndMessages(null);
         }
@@ -812,9 +740,7 @@ public class ReadingActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         if (isListening) {
-            if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
-                fallbackSpeechEngine.stopListening();
-            } else if (sherpaSpeechEngine != null) {
+            if (sherpaSpeechEngine != null) {
                 sherpaSpeechEngine.stopListening();
             }
             isListening = false;

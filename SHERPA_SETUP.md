@@ -15,20 +15,28 @@ Search models in official Sherpa-ONNX model releases:
 
 Copy files to:
 
-`app/src/main/assets/sherpa-ru/`
+`app/src/main/assets/sherpa/asr/`
 
 Example:
 
 ```text
-app/src/main/assets/sherpa-ru/
+app/src/main/assets/sherpa/asr/
   encoder.int8.onnx
-  decoder.int8.onnx
+  decoder.onnx
+  joiner.int8.onnx
   tokens.txt
+```
+
+And VAD:
+
+```text
+app/src/main/assets/sherpa/vad/
+  silero_vad.onnx
 ```
 
 ## 3) Build and run
 
-The app already uses `sherpa-ru` as default model path in `SpeechEngine.Config`.
+The app already uses `sherpa/asr` as default model path in `SpeechEngine.Config`.
 
 ## 4) Quality checklist
 

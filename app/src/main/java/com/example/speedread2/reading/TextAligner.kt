@@ -28,6 +28,8 @@ class TextAligner(
     private var skippedWords: Int = 0
     private var weakMatches: Int = 0
     private val matchedIndices = linkedSetOf<Int>()
+    private var pendingJumpIndex: Int = -1
+    private var pendingJumpHits: Int = 0
 
     private val profile = mode.profile
 
@@ -54,7 +56,7 @@ class TextAligner(
                 }
 
                 val expected = expectedTokens[i].normalized
-                val (score, weak) = scoreMatch(expected, recognized)
+                val (score, weak) = scoreMatch(expected, recognized, i)
                 if (score > bestScore) {
                     bestScore = score
                     bestIndex = i
@@ -71,6 +73,20 @@ class TextAligner(
             }
 
             val gap = bestIndex - currentIndex
+            if (gap > 8 && bestScore < 88) {
+                // Large jumps need confirmation in consecutive partials.
+                if (pendingJumpIndex == bestIndex) {
+                    pendingJumpHits += 1
+                } else {
+                    pendingJumpIndex = bestIndex
+                    pendingJumpHits = 1
+                }
+                if (pendingJumpHits < 2) return@forEach
+            } else {
+                pendingJumpIndex = -1
+                pendingJumpHits = 0
+            }
+
             if (gap > 1) {
                 val effectiveSkip = max(0, gap - 1 - profile.allowedSoftSkips)
                 skippedWords += effectiveSkip
@@ -109,18 +125,59 @@ class TextAligner(
         )
     }
 
-    private fun scoreMatch(expected: String, recognized: String): Pair<Int, Boolean> {
-        if (expected == recognized) return 100 to false
+    private fun scoreMatch(expected: String, recognized: String, index: Int): Pair<Int, Boolean> {
+        if (expected == recognized) {
+            val bonus = if (expected.length >= 8) 4 else 0
+            return (100 + bonus) to false
+        }
 
         val distance = levenshtein(expected, recognized)
         val maxLen = max(expected.length, recognized.length).coerceAtLeast(1)
         val similarity = 1.0 - (distance.toDouble() / maxLen)
+        val lcsRatio = lcsRatio(expected, recognized)
+        val overlap = tokenOverlap(expected, recognized)
+        val rareBonus = if (expected.length >= 8) 0.04 else 0.0
+        val blended = similarity * 0.55 + lcsRatio * 0.30 + overlap * 0.15 + rareBonus
+        val baseScore = (blended * 100).toInt()
+        val forwardPenalty = if (index - currentIndex > 6) 6 else 0
+        val finalScore = (baseScore - forwardPenalty).coerceAtLeast(0)
 
         return when {
-            similarity >= profile.weakSimilarityThresholdHigh -> 76 to true
+            finalScore >= 85 -> finalScore to false
+            finalScore >= 70 -> finalScore to true
+            similarity >= profile.weakSimilarityThresholdHigh -> 72 to true
             similarity >= profile.weakSimilarityThresholdLow -> 48 to true
             else -> 0 to false
         }
+    }
+
+    private fun tokenOverlap(a: String, b: String): Double {
+        if (a.isBlank() || b.isBlank()) return 0.0
+        val sa = a.toSet()
+        val sb = b.toSet()
+        val intersection = sa.intersect(sb).size.toDouble()
+        val union = sa.union(sb).size.toDouble().coerceAtLeast(1.0)
+        return intersection / union
+    }
+
+    private fun lcsRatio(a: String, b: String): Double {
+        if (a.isBlank() || b.isBlank()) return 0.0
+        val lcs = longestCommonSubsequence(a, b)
+        return lcs.toDouble() / max(a.length, b.length).coerceAtLeast(1)
+    }
+
+    private fun longestCommonSubsequence(a: String, b: String): Int {
+        val dp = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 1..a.length) {
+            for (j in 1..b.length) {
+                dp[i][j] = if (a[i - 1] == b[j - 1]) {
+                    dp[i - 1][j - 1] + 1
+                } else {
+                    max(dp[i - 1][j], dp[i][j - 1])
+                }
+            }
+        }
+        return dp[a.length][b.length]
     }
 
     private fun levenshtein(a: String, b: String): Int {

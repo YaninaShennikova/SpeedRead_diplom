@@ -17,37 +17,13 @@ class ReadingSessionController(
     private val normalizer: TextNormalizer = TextNormalizer()
 ) {
 
-    enum class MicrophoneState {
-        IDLE,
-        LISTENING,
-        STOPPED,
-        ERROR
-    }
-
-    data class ReadingSessionState(
-        val currentText: String = "",
-        val tokens: List<TokenUnit> = emptyList(),
-        val mode: ReadingMode = ReadingMode.STORY,
-        val progress: TextAligner.AlignmentState? = null,
-        val microphoneState: MicrophoneState = MicrophoneState.IDLE,
-        val finalReadingScore: Int = 0,
-        val coveragePercent: Int = 0,
-        val accuracyPercent: Int = 0,
-        val fluencyScore: Int = 0,
-        val completionScore: Int = 0,
-        val readingScore: Int = 0,
-        val lastPartialText: String = "",
-        val lastFinalText: String = "",
-        val errorMessage: String? = null
-    )
-
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var aligner: TextAligner? = null
     private var started = false
     private var mode: ReadingMode = ReadingMode.STORY
 
-    private val _state = MutableStateFlow(ReadingSessionState())
-    val state: StateFlow<ReadingSessionState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(ReadingUiState())
+    val state: StateFlow<ReadingUiState> = _state.asStateFlow()
 
     fun setMode(readingMode: ReadingMode) {
         mode = readingMode
@@ -81,14 +57,12 @@ class ReadingSessionController(
         }
 
         aligner = TextAligner(tokens, normalizer, mode)
-        _state.value = ReadingSessionState(
-            currentText = rawText,
+        _state.value = ReadingUiState(
             tokens = tokens,
             mode = mode,
             progress = aligner?.currentState(),
-            microphoneState = MicrophoneState.IDLE,
-            finalReadingScore = 0,
-            readingScore = 0
+            isListening = false,
+            speechDetected = false
         )
     }
 
@@ -108,8 +82,8 @@ class ReadingSessionController(
                 override fun onError(error: String) {
                     _state.update {
                         it.copy(
-                            microphoneState = MicrophoneState.ERROR,
-                            errorMessage = error
+                            isListening = false,
+                            error = error
                         )
                     }
                 }
@@ -121,14 +95,14 @@ class ReadingSessionController(
         if (started) return
         started = true
         speechEngine.startListening()
-        _state.update { it.copy(microphoneState = MicrophoneState.LISTENING, errorMessage = null) }
+        _state.update { it.copy(isListening = true, error = null) }
     }
 
     fun stop() {
         if (!started) return
         started = false
         speechEngine.stopListening()
-        _state.update { it.copy(microphoneState = MicrophoneState.STOPPED) }
+        _state.update { it.copy(isListening = false) }
     }
 
     fun release() {
@@ -136,7 +110,7 @@ class ReadingSessionController(
         speechEngine.release()
         val job = scope.coroutineContext[Job]
         job?.cancel()
-        _state.update { it.copy(microphoneState = MicrophoneState.IDLE) }
+        _state.update { it.copy(isListening = false, speechDetected = false) }
     }
 
     private fun processRecognizedText(rawText: String, isFinal: Boolean) {
@@ -149,18 +123,14 @@ class ReadingSessionController(
             _state.update {
                 it.copy(
                     progress = progress,
-                    finalReadingScore = score.readingScore,
-                    coveragePercent = score.coveragePercent,
-                    accuracyPercent = score.accuracyPercent,
-                    fluencyScore = score.fluencyScore,
-                    completionScore = score.completionScore,
-                    readingScore = score.readingScore,
-                    lastPartialText = if (isFinal) it.lastPartialText else normalized,
-                    lastFinalText = if (isFinal) normalized else it.lastFinalText,
-                    microphoneState = when {
-                        progress.isCompleted -> MicrophoneState.STOPPED
-                        else -> it.microphoneState
-                    }
+                    partialAsrText = if (isFinal) it.partialAsrText else normalized,
+                    finalAsrText = if (isFinal) normalized else it.finalAsrText,
+                    speechDetected = normalized.isNotBlank(),
+                    currentWordIndex = progress.activeTokenIndex,
+                    highlightedRange = IntRange(progress.lastStableIndex.coerceAtLeast(0), progress.activeTokenIndex.coerceAtLeast(0)),
+                    confidence = score.accuracyPercent / 100f,
+                    matchedPreview = normalized.take(64),
+                    isListening = !progress.isCompleted
                 )
             }
 

@@ -6,7 +6,7 @@ interface SpeechEngine {
     data class Config(
         val languageTag: String = "ru-RU",
         val sampleRateHz: Int = 16_000,
-        val modelAssetPath: String = "sherpa-ru"
+        val modelAssetPath: String = "sherpa/asr"
     )
 
     interface Callback {
