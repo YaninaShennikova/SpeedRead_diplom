@@ -49,7 +49,7 @@ dependencies {
     implementation(libs.activity)
     implementation(libs.constraintlayout)
     implementation(libs.room.runtime)
-    implementation(libs.vosk.android)
+    implementation(libs.sherpa.onnx)
     implementation(libs.kotlinx.coroutines.android)
     annotationProcessor(libs.room.compiler)
     testImplementation(libs.junit)

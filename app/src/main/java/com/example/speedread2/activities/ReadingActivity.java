@@ -37,12 +37,8 @@ import com.example.speedread2.dao.TextDao;
 import com.example.speedread2.database.entities.Question;
 import com.example.speedread2.database.entities.Text;
 import com.example.speedread2.speech.AndroidSpeechEngine;
+import com.example.speedread2.speech.SherpaSpeechEngine;
 import com.example.speedread2.speech.SpeechEngine;
-import com.example.speedread2.speech.VoskManager;
-import com.example.speedread2.speech.VoskModelLoader;
-import com.example.speedread2.speech.VoskModelState;
-
-import org.vosk.Model;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,8 +63,7 @@ public class ReadingActivity extends AppCompatActivity {
     private Button btnMicrophone;
     private ImageButton btnBack;
     
-    private VoskManager voskManager;
-    private Model voskModel;
+    private SherpaSpeechEngine sherpaSpeechEngine;
     private AndroidSpeechEngine fallbackSpeechEngine;
     private boolean isUsingFallbackEngine = false;
     private boolean isModelReady = false;
@@ -156,8 +151,8 @@ public class ReadingActivity extends AppCompatActivity {
         // Обработчик кнопки назад
         btnBack.setOnClickListener(v -> finish());
         
-        // Инициализация Vosk (до обработчиков)
-        initializeVosk();
+        // Инициализация Sherpa (до обработчиков)
+        initializeSherpa();
         
         // Обработчик кнопки микрофона
         btnMicrophone.setOnClickListener(v -> {
@@ -209,61 +204,76 @@ public class ReadingActivity extends AppCompatActivity {
         return lines.toArray(new String[0]);
     }
     
-    private void initializeVosk() {
+    private void initializeSherpa() {
         if (isModelLoading) {
             return;
         }
 
-        String grammarSource = currentText != null && currentText.content != null
-            ? currentText.content
-            : String.join(" ", lines);
-
-        VoskModelLoader.load(this, "model-ru", state -> {
-            if (state instanceof VoskModelState.Loading) {
-                isModelLoading = true;
-                isModelReady = false;
-                runOnUiThread(() -> {
-                    btnMicrophone.setEnabled(false);
-                    btnMicrophone.setText("Загрузка модели...");
-                });
-            }
-
-            if (state instanceof VoskModelState.Success) {
-                isModelLoading = false;
-                if (voskModel != null) {
-                    try {
-                        voskModel.close();
-                    } catch (Exception ignored) {
-                    }
-                }
-                voskModel = ((VoskModelState.Success) state).getModel();
-                if (voskManager != null) {
-                    voskManager.close();
-                }
-                voskManager = new VoskManager(voskModel, grammarSource, 16000, null);
-                if (fallbackSpeechEngine != null) {
-                    fallbackSpeechEngine.release();
-                    fallbackSpeechEngine = null;
-                }
-                isUsingFallbackEngine = false;
-                isModelReady = true;
-                runOnUiThread(() -> {
-                    btnMicrophone.setEnabled(true);
-                    btnMicrophone.setText(isReadingStarted ? "Остановить" : "Начать");
-                });
-            }
-
-            if (state instanceof VoskModelState.Error) {
-                isModelLoading = false;
-                isModelReady = false;
-                Throwable error = ((VoskModelState.Error) state).getThrowable();
-                Log.e("ReadingActivity", "Ошибка загрузки Vosk модели", error);
-                initializeAndroidFallback();
-                runOnUiThread(() -> {
-                    Toast.makeText(this, "Vosk модель не найдена, включен стандартный режим распознавания", Toast.LENGTH_LONG).show();
-                });
-            }
+        isModelLoading = true;
+        isModelReady = false;
+        runOnUiThread(() -> {
+            btnMicrophone.setEnabled(false);
+            btnMicrophone.setText("Загрузка модели...");
         });
+
+        try {
+            if (sherpaSpeechEngine != null) {
+                sherpaSpeechEngine.release();
+            }
+            sherpaSpeechEngine = new SherpaSpeechEngine();
+            sherpaSpeechEngine.initialize(this, new SpeechEngine.Callback() {
+                @Override
+                public void onPartialText(String text) {
+                    runOnUiThread(() -> {
+                        if (currentLineIndex < lines.length) {
+                            highlightWordsInLine(text, false);
+                        }
+                    });
+                }
+
+                @Override
+                public void onFinalText(String text) {
+                    runOnUiThread(() -> handleFinalRecognition(text));
+                }
+
+                @Override
+                public void onError(String error) {
+                    Log.e("ReadingActivity", "Sherpa error: " + error);
+                    runOnUiThread(() -> {
+                        if (!isModelReady) {
+                            initializeAndroidFallback();
+                            Toast.makeText(ReadingActivity.this, "Sherpa модель не найдена, включен стандартный режим распознавания", Toast.LENGTH_LONG).show();
+                        } else if (isListening && currentLineIndex < lines.length) {
+                            highlightAllWordsRed();
+                            scheduleRestartListening(900);
+                        }
+                    });
+                }
+            }, new SpeechEngine.Config("ru-RU", 16000, "sherpa-ru"));
+
+            if (!sherpaSpeechEngine.isReady()) {
+                throw new IllegalStateException("Sherpa recognizer is not ready");
+            }
+
+            if (fallbackSpeechEngine != null) {
+                fallbackSpeechEngine.release();
+                fallbackSpeechEngine = null;
+            }
+
+            isUsingFallbackEngine = false;
+            isModelLoading = false;
+            isModelReady = true;
+            runOnUiThread(() -> {
+                btnMicrophone.setEnabled(true);
+                btnMicrophone.setText(isReadingStarted ? "Остановить" : "Начать");
+            });
+        } catch (Exception error) {
+            isModelLoading = false;
+            isModelReady = false;
+            Log.e("ReadingActivity", "Ошибка загрузки Sherpa модели", error);
+            initializeAndroidFallback();
+            runOnUiThread(() -> Toast.makeText(this, "Sherpa модель не найдена, включен стандартный режим распознавания", Toast.LENGTH_LONG).show());
+        }
     }
 
 
@@ -299,7 +309,7 @@ public class ReadingActivity extends AppCompatActivity {
                         }
                     });
                 }
-            }, new SpeechEngine.Config("ru-RU", 16000, "model-ru"));
+            }, new SpeechEngine.Config("ru-RU", 16000, "sherpa-ru"));
 
             isUsingFallbackEngine = true;
             isModelReady = true;
@@ -316,33 +326,6 @@ public class ReadingActivity extends AppCompatActivity {
         }
     }
 
-    private final VoskManager.Callback voskCallback = new VoskManager.Callback() {
-        @Override
-        public void onPartialText(String text) {
-            runOnUiThread(() -> {
-                if (currentLineIndex < lines.length) {
-                    highlightWordsInLine(text, false);
-                }
-            });
-        }
-
-        @Override
-        public void onFinalText(String text) {
-            runOnUiThread(() -> handleFinalRecognition(text));
-        }
-
-        @Override
-        public void onError(String error) {
-            Log.e("ReadingActivity", "Vosk error: " + error);
-            runOnUiThread(() -> {
-                if (isListening && currentLineIndex < lines.length) {
-                    highlightAllWordsRed();
-                    scheduleRestartListening(900);
-                }
-            });
-        }
-    };
-
     private void handleFinalRecognition(String recognizedText) {
         if (currentLineIndex >= lines.length) {
             return;
@@ -351,7 +334,7 @@ public class ReadingActivity extends AppCompatActivity {
         String expectedText = lines[currentLineIndex].trim();
         String normalized = recognizedText == null ? "" : recognizedText.trim();
 
-        Log.d("ReadingActivity", "=== VOSK RESULT ===");
+        Log.d("ReadingActivity", "=== SHERPA RESULT ===");
         Log.d("ReadingActivity", "Распознано: '" + normalized + "'");
         Log.d("ReadingActivity", "Ожидается: '" + expectedText + "'");
 
@@ -641,9 +624,9 @@ public class ReadingActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isModelReady || (!isUsingFallbackEngine && voskManager == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
+        if (!isModelReady || (!isUsingFallbackEngine && sherpaSpeechEngine == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
             Toast.makeText(this, "Распознавание еще инициализируется", Toast.LENGTH_SHORT).show();
-            initializeVosk();
+            initializeSherpa();
             return;
         }
 
@@ -682,9 +665,9 @@ public class ReadingActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isModelReady || (!isUsingFallbackEngine && voskManager == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
+        if (!isModelReady || (!isUsingFallbackEngine && sherpaSpeechEngine == null) || (isUsingFallbackEngine && fallbackSpeechEngine == null)) {
             Toast.makeText(this, "Распознавание еще инициализируется", Toast.LENGTH_SHORT).show();
-            initializeVosk();
+            initializeSherpa();
             return;
         }
 
@@ -692,9 +675,9 @@ public class ReadingActivity extends AppCompatActivity {
         if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
             fallbackSpeechEngine.startListening();
             Log.d("ReadingActivity", "Fallback распознавание запущено");
-        } else if (voskManager != null) {
-            voskManager.start(voskCallback);
-            Log.d("ReadingActivity", "Vosk распознавание запущено");
+        } else if (sherpaSpeechEngine != null) {
+            sherpaSpeechEngine.startListening();
+            Log.d("ReadingActivity", "Sherpa распознавание запущено");
         }
     }
 
@@ -703,8 +686,8 @@ public class ReadingActivity extends AppCompatActivity {
             if (isListening && isReadingStarted && !isSpeaking) {
                 if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
                     fallbackSpeechEngine.stopListening();
-                } else if (voskManager != null) {
-                    voskManager.stop();
+                } else if (sherpaSpeechEngine != null) {
+                    sherpaSpeechEngine.stopListening();
                 }
                 startListening();
             }
@@ -716,8 +699,8 @@ public class ReadingActivity extends AppCompatActivity {
             isListening = false;
             if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
                 fallbackSpeechEngine.stopListening();
-            } else if (voskManager != null) {
-                voskManager.stop();
+            } else if (sherpaSpeechEngine != null) {
+                sherpaSpeechEngine.stopListening();
             }
         }
     }
@@ -729,7 +712,7 @@ public class ReadingActivity extends AppCompatActivity {
             setPlainText(lines[currentLineIndex]); // Устанавливаем обычный текст для новой строки
             
             // Продолжаем слушать для следующей строки
-            if (isListening && ((isUsingFallbackEngine && fallbackSpeechEngine != null) || voskManager != null)) {
+            if (isListening && ((isUsingFallbackEngine && fallbackSpeechEngine != null) || sherpaSpeechEngine != null)) {
                 scheduleRestartListening(180);
             }
         } else {
@@ -812,20 +795,13 @@ public class ReadingActivity extends AppCompatActivity {
         super.onDestroy();
         cancelSpeechTimeout();
         stopCharacterAnimation();
-        if (voskManager != null) {
-            voskManager.close();
-            voskManager = null;
+        if (sherpaSpeechEngine != null) {
+            sherpaSpeechEngine.release();
+            sherpaSpeechEngine = null;
         }
         if (fallbackSpeechEngine != null) {
             fallbackSpeechEngine.release();
             fallbackSpeechEngine = null;
-        }
-        if (voskModel != null) {
-            try {
-                voskModel.close();
-            } catch (Exception ignored) {
-            }
-            voskModel = null;
         }
         if (speechHandler != null) {
             speechHandler.removeCallbacksAndMessages(null);
@@ -838,8 +814,8 @@ public class ReadingActivity extends AppCompatActivity {
         if (isListening) {
             if (isUsingFallbackEngine && fallbackSpeechEngine != null) {
                 fallbackSpeechEngine.stopListening();
-            } else if (voskManager != null) {
-                voskManager.stop();
+            } else if (sherpaSpeechEngine != null) {
+                sherpaSpeechEngine.stopListening();
             }
             isListening = false;
         }
