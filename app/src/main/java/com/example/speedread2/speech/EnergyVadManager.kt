@@ -2,8 +2,11 @@ package com.example.speedread2.speech
 
 import kotlin.math.abs
 
-class VadManager(
-    private val sampleRate: Int = 16_000,
+/**
+ * Heuristic VAD based on signal energy.
+ * NOTE: This class does NOT run Silero ONNX.
+ */
+class EnergyVadManager(
     private val speechThreshold: Double = 500.0,
     private val silenceMsForEndpoint: Long = 700L
 ) {

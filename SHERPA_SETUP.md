@@ -27,12 +27,7 @@ app/src/main/assets/sherpa/asr/
   tokens.txt
 ```
 
-And VAD:
-
-```text
-app/src/main/assets/sherpa/vad/
-  silero_vad.onnx
-```
+VAD in current runtime is heuristic energy-based (`EnergyVadManager`), not Silero ONNX.
 
 ## 3) Build and run
 

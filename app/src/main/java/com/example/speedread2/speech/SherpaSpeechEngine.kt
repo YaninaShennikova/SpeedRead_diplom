@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Production speech pipeline:
- * AudioCaptureManager -> VadManager -> SherpaRecognizerManager
+ * AudioCaptureManager -> EnergyVadManager -> SherpaRecognizerManager
  */
 class SherpaSpeechEngine : SpeechEngine {
 
@@ -18,7 +18,7 @@ class SherpaSpeechEngine : SpeechEngine {
 
     private var assetFileManager: AssetFileManager? = null
     private var audioCaptureManager: AudioCaptureManager? = null
-    private var vadManager: VadManager? = null
+    private var vadManager: EnergyVadManager? = null
     private var recognizerManager: SherpaRecognizerManager? = null
 
     private val listening = AtomicBoolean(false)
@@ -32,19 +32,15 @@ class SherpaSpeechEngine : SpeechEngine {
 
         try {
             val assets = AssetFileManager(context.applicationContext)
-            val paths = assets.prepareSherpaAssets(config.modelAssetPath, "sherpa/vad/silero_vad.onnx")
+            assets.validateAsrAssets(config.modelAssetPath)
 
             val recognizer = SherpaRecognizerManager(config.sampleRateHz)
             recognizer.initialize(context.applicationContext, config.modelAssetPath)
 
             assetFileManager = assets
             audioCaptureManager = AudioCaptureManager(sampleRate = config.sampleRateHz)
-            vadManager = VadManager(sampleRate = config.sampleRateHz)
+            vadManager = EnergyVadManager()
             recognizerManager = recognizer
-
-            if (!paths.vadModel.exists()) {
-                throw IllegalStateException("VAD model is missing: ${paths.vadModel.absolutePath}")
-            }
         } catch (t: Throwable) {
             callback.onError("Sherpa init failed: ${t.message.orEmpty()}")
         }

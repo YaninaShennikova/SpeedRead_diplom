@@ -9,7 +9,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
-import android.util.Log;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -25,11 +24,12 @@ import com.example.speedread2.dao.TongueTwisterDao;
 import com.example.speedread2.dao.UserDao;
 import com.example.speedread2.database.AppDatabase;
 import com.example.speedread2.database.entities.TongueTwister;
+import com.example.speedread2.reading.ReadingMode;
+import com.example.speedread2.reading.ReadingSessionController;
+import com.example.speedread2.reading.ReadingUiState;
 import com.example.speedread2.speech.SherpaSpeechEngine;
 import com.example.speedread2.speech.SpeechEngine;
 import com.example.speedread2.utils.BackgroundHelper;
-
-import java.util.Locale;
 
 public class TongueTwisterActivity extends AppCompatActivity {
 
@@ -44,14 +44,14 @@ public class TongueTwisterActivity extends AppCompatActivity {
     private Button btnMicrophone;
     private ImageButton btnBack;
 
-    private SherpaSpeechEngine sherpaSpeechEngine;
-    private boolean isModelReady = false;
+    private ReadingSessionController controller;
     private boolean isListening = false;
     private boolean isReadingStarted = false;
     private boolean isCompleted = false;
     private boolean isRewardGiven = false;
 
-    private final Handler speechHandler = new Handler(Looper.getMainLooper());
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private Runnable statePollRunnable;
 
     private static final int COLOR_GREEN = Color.parseColor("#4CAF50");
     private static final int COLOR_YELLOW = Color.parseColor("#FFC107");
@@ -88,10 +88,14 @@ public class TongueTwisterActivity extends AppCompatActivity {
         btnBack = findViewById(R.id.btnBack);
 
         tvCurrentLine.setText(currentTongueTwister.content);
-        resetTextColor();
-
         btnBack.setOnClickListener(v -> finish());
-        initializeSherpa();
+
+        controller = new ReadingSessionController(new SherpaSpeechEngine());
+        controller.setMode(ReadingMode.TONGUE_TWISTER);
+        controller.loadExerciseText(currentTongueTwister.content);
+        controller.initialize(this, new SpeechEngine.Config("ru-RU", 16000, "sherpa/asr"));
+
+        startStatePolling();
 
         btnMicrophone.setOnClickListener(v -> {
             if (!isReadingStarted) {
@@ -102,185 +106,49 @@ public class TongueTwisterActivity extends AppCompatActivity {
         });
     }
 
-    private void initializeSherpa() {
-        try {
-            if (sherpaSpeechEngine != null) {
-                sherpaSpeechEngine.release();
+    private void startStatePolling() {
+        statePollRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (controller != null) {
+                    ReadingUiState state = controller.getState().getValue();
+                    renderState(state);
+                }
+                uiHandler.postDelayed(this, 120);
             }
-            sherpaSpeechEngine = new SherpaSpeechEngine();
-            sherpaSpeechEngine.initialize(this, new SpeechEngine.Callback() {
-                @Override
-                public void onPartialText(String text) {
-                    runOnUiThread(() -> highlightWordsInLine(text, false));
-                }
+        };
+        uiHandler.post(statePollRunnable);
+    }
 
-                @Override
-                public void onFinalText(String text) {
-                    runOnUiThread(() -> {
-                        int matchQuality = calculateMatchQuality(text, currentTongueTwister.content);
-                        highlightWordsInLine(text, true);
-                        if (matchQuality >= 70) {
-                            handleSuccessfulReading();
-                        } else if (isReadingStarted && !isCompleted) {
-                            scheduleRestart(1000);
-                        }
-                    });
-                }
+    private void renderState(ReadingUiState state) {
+        if (state == null) return;
 
-                @Override
-                public void onError(String error) {
-                    Log.e("TongueTwisterActivity", "Sherpa error: " + error);
-                    runOnUiThread(() -> {
-                        if (!isModelReady) {
-                            btnMicrophone.setEnabled(false);
-                        } else {
-                            highlightAllWordsRed();
-                            scheduleRestart(1200);
-                        }
-                    });
-                }
-            }, new SpeechEngine.Config("ru-RU", 16000, "sherpa/asr"));
+        isListening = state.isListening();
+        highlightWordsByProgress(state.getCurrentWordIndex(), state.getHighlightedRange().getFirst(), state.getHighlightedRange().getLast());
 
-            isModelReady = sherpaSpeechEngine.isReady();
-            btnMicrophone.setEnabled(isModelReady);
-            if (!isModelReady) {
-                Toast.makeText(this, "Sherpa модель не готова", Toast.LENGTH_LONG).show();
-            }
-        } catch (Exception e) {
-            Log.e("TongueTwisterActivity", "Ошибка инициализации Sherpa", e);
-            Toast.makeText(this, "Ошибка инициализации Sherpa", Toast.LENGTH_SHORT).show();
-            btnMicrophone.setEnabled(false);
-            isModelReady = false;
+        if (!isCompleted && state.getProgress() != null && state.getProgress().isCompleted()) {
+            handleSuccessfulReading();
         }
     }
 
-    private void scheduleRestart(long delayMs) {
-        speechHandler.postDelayed(() -> {
-            if (isReadingStarted && !isCompleted) {
-                startListening();
-            }
-        }, delayMs);
-    }
-
-    private int calculateMatchQuality(String recognized, String expected) {
-        if (recognized == null || expected == null) return 0;
-
-        recognized = recognized.replaceAll("[^\\p{L}\\p{N}\\s]", "").trim();
-        expected = expected.replaceAll("[^\\p{L}\\p{N}\\s]", "").trim();
-
-        if (expected.isEmpty()) return 0;
-        if (recognized.equals(expected)) return 100;
-
-        String[] recognizedWords = recognized.split("\\s+");
-        String[] expectedWords = expected.split("\\s+");
-
-        int matchedWords = 0;
-        for (String expectedWord : expectedWords) {
-            for (String recognizedWord : recognizedWords) {
-                if (recognizedWord.equals(expectedWord)
-                        || recognizedWord.contains(expectedWord)
-                        || expectedWord.contains(recognizedWord)) {
-                    matchedWords++;
-                    break;
-                }
-            }
-        }
-
-        return expectedWords.length > 0 ? (matchedWords * 100) / expectedWords.length : 0;
-    }
-
-    private void highlightWordsInLine(String recognizedText, boolean isFinalResult) {
-        if (tvCurrentLine == null || currentTongueTwister == null) return;
-
-        String cleanRecognized = recognizedText
-                .replaceAll("[^\\p{L}\\p{N}\\s]", "")
-                .toLowerCase(new Locale("ru", "RU"))
-                .trim();
-        String[] recognizedWords = cleanRecognized.split("\\s+");
-
+    private void highlightWordsByProgress(int currentWord, int rangeStart, int rangeEnd) {
         SpannableString spannable = new SpannableString(currentTongueTwister.content);
-        boolean[] usedRecognized = new boolean[recognizedWords.length];
-
         int currentPos = 0;
+
         for (int i = 0; i < words.length; i++) {
-            String expectedWord = words[i].replaceAll("[^\\p{L}\\p{N}]", "").toLowerCase(new Locale("ru", "RU"));
-            if (expectedWord.isEmpty()) continue;
-
-            int wordColor = COLOR_RED;
-            boolean wordMatched = false;
-
-            for (int j = 0; j < recognizedWords.length; j++) {
-                if (usedRecognized[j]) continue;
-
-                String recognizedWord = recognizedWords[j];
-                if (recognizedWord.isEmpty()) continue;
-
-                if (recognizedWord.equals(expectedWord)) {
-                    wordMatched = true;
-                    wordColor = COLOR_GREEN;
-                    usedRecognized[j] = true;
-                    break;
-                }
-
-                if (recognizedWord.contains(expectedWord) || expectedWord.contains(recognizedWord)) {
-                    int minLen = Math.min(recognizedWord.length(), expectedWord.length());
-                    if (minLen >= 3) {
-                        wordMatched = true;
-                        wordColor = COLOR_GREEN;
-                        usedRecognized[j] = true;
-                        break;
-                    }
-                }
-
-                if (expectedWord.length() >= 3 && recognizedWord.length() >= 3) {
-                    String expStart = expectedWord.substring(0, Math.min(3, expectedWord.length()));
-                    String recStart = recognizedWord.substring(0, Math.min(3, recognizedWord.length()));
-                    if (expStart.equals(recStart) && Math.abs(expectedWord.length() - recognizedWord.length()) <= 2) {
-                        wordMatched = true;
-                        wordColor = COLOR_YELLOW;
-                        usedRecognized[j] = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!wordMatched && !isFinalResult && i < recognizedWords.length && !recognizedWords[i].isEmpty()) {
-                wordColor = COLOR_YELLOW;
-            }
+            int color = COLOR_RED;
+            if (i <= currentWord) color = COLOR_GREEN;
+            if (i >= rangeStart && i <= rangeEnd) color = COLOR_YELLOW;
 
             int wordStart = currentTongueTwister.content.indexOf(words[i], currentPos);
             if (wordStart >= 0) {
                 int wordEnd = wordStart + words[i].length();
-                spannable.setSpan(new ForegroundColorSpan(wordColor), wordStart, wordEnd, SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+                spannable.setSpan(new ForegroundColorSpan(color), wordStart, wordEnd, SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
                 currentPos = wordEnd;
             }
         }
 
-        runOnUiThread(() -> tvCurrentLine.setText(spannable));
-    }
-
-    private void highlightAllWordsRed() {
-        if (tvCurrentLine == null || currentTongueTwister == null) return;
-
-        SpannableString spannable = new SpannableString(currentTongueTwister.content);
-        int currentPos = 0;
-
-        for (String word : words) {
-            int wordStart = currentTongueTwister.content.indexOf(word, currentPos);
-            if (wordStart >= 0) {
-                int wordEnd = wordStart + word.length();
-                spannable.setSpan(new ForegroundColorSpan(COLOR_RED), wordStart, wordEnd, SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
-                currentPos = wordEnd;
-            }
-        }
-
-        runOnUiThread(() -> tvCurrentLine.setText(spannable));
-    }
-
-    private void resetTextColor() {
-        if (tvCurrentLine != null) {
-            tvCurrentLine.setTextColor(Color.parseColor("#000000"));
-        }
+        tvCurrentLine.setText(spannable);
     }
 
     private void startReading() {
@@ -288,48 +156,20 @@ public class TongueTwisterActivity extends AppCompatActivity {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, PERMISSION_REQUEST_CODE);
             return;
         }
-        if (!isModelReady || sherpaSpeechEngine == null) {
-            Toast.makeText(this, "Sherpa модель еще инициализируется", Toast.LENGTH_SHORT).show();
-            initializeSherpa();
-            return;
-        }
 
         isReadingStarted = true;
         btnMicrophone.setText("Остановить");
-        resetTextColor();
-        startListening();
-    }
-
-    private void startListening() {
-        if (sherpaSpeechEngine == null || !isReadingStarted || isCompleted) return;
-        try {
-            isListening = true;
-            sherpaSpeechEngine.startListening();
-        } catch (Exception e) {
-            Log.e("TongueTwisterActivity", "Ошибка при запуске прослушивания", e);
-            Toast.makeText(this, "Ошибка запуска микрофона", Toast.LENGTH_SHORT).show();
-        }
+        controller.start();
     }
 
     private void toggleMicrophone() {
         if (isListening) {
-            stopListening();
+            controller.stop();
             btnMicrophone.setText("Продолжить чтение");
         } else {
-            startListening();
+            controller.start();
             btnMicrophone.setText("Остановить");
         }
-    }
-
-    private void stopListening() {
-        if (sherpaSpeechEngine != null && isListening) {
-            try {
-                sherpaSpeechEngine.stopListening();
-            } catch (Exception e) {
-                Log.e("TongueTwisterActivity", "Ошибка при остановке прослушивания", e);
-            }
-        }
-        isListening = false;
     }
 
     private void handleSuccessfulReading() {
@@ -337,7 +177,7 @@ public class TongueTwisterActivity extends AppCompatActivity {
 
         isCompleted = true;
         isReadingStarted = false;
-        stopListening();
+        controller.stop();
         btnMicrophone.setEnabled(false);
         btnMicrophone.setText("Прочитано");
 
@@ -383,24 +223,27 @@ public class TongueTwisterActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (sherpaSpeechEngine != null) {
-            sherpaSpeechEngine.release();
-            sherpaSpeechEngine = null;
+        if (controller != null) {
+            controller.release();
         }
-        speechHandler.removeCallbacksAndMessages(null);
+        if (statePollRunnable != null) {
+            uiHandler.removeCallbacks(statePollRunnable);
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        stopListening();
+        if (controller != null && isListening) {
+            controller.stop();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (isReadingStarted && !isListening && !isCompleted) {
-            startListening();
+        if (controller != null && isReadingStarted && !isCompleted && !isListening) {
+            controller.start();
         }
     }
 }
