@@ -32,5 +32,13 @@ public interface UserStatsDao {
 
     @Query("UPDATE user_stats SET total_practice_time = total_practice_time + :minutes WHERE user_id = :userId")
     void addPracticeTime(int userId, int minutes);
-}
 
+    @Query("UPDATE user_stats SET total_tests_passed = total_tests_passed + 1 WHERE user_id = :userId")
+    void incrementTestsPassed(int userId);
+
+    @Query("UPDATE user_stats SET total_errors = total_errors + :errors WHERE user_id = :userId")
+    void addErrors(int userId, int errors);
+
+    @Query("UPDATE user_stats SET total_tests_correct = total_tests_correct + 1 WHERE user_id = :userId")
+    void incrementTestsCorrect(int userId);
+}

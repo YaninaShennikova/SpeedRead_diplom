@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardAchievement"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="8dp"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="4dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="12dp">
+
+        <ImageView
+            android:id="@+id/ivAchievementIcon"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <View
+            android:id="@+id/ivLockOverlay"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="#88000000"
+            app:layout_constraintStart_toStartOf="@+id/ivAchievementIcon"
+            app:layout_constraintTop_toTopOf="@+id/ivAchievementIcon"
+            app:layout_constraintBottom_toBottomOf="@+id/ivAchievementIcon" />
+
+        <TextView
+            android:id="@+id/tvAchievementTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary"
+            app:layout_constraintStart_toEndOf="@+id/ivAchievementIcon"
+            app:layout_constraintEnd_toStartOf="@+id/tvReward"
+            app:layout_constraintTop_toTopOf="@+id/ivAchievementIcon" />
+
+        <TextView
+            android:id="@+id/tvAchievementDesc"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary"
+            app:layout_constraintStart_toStartOf="@+id/tvAchievementTitle"
+            app:layout_constraintEnd_toEndOf="@+id/tvAchievementTitle"
+            app:layout_constraintTop_toBottomOf="@+id/tvAchievementTitle" />
+
+        <TextView
+            android:id="@+id/tvReward"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="@color/primary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/ivAchievementIcon"
+            app:layout_constraintBottom_toBottomOf="@+id/ivAchievementIcon" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.cardview.widget.CardView>

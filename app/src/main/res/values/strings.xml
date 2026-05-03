@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">SpeedRead2</string>
+    <string name="app_name">SpeedRead</string>
+    <string name="word_progress_format">Слово %1$d из %2$d</string>
 </resources>

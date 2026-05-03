@@ -5,6 +5,17 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Для работы с файловой системой (распаковка модели Vosk) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+
+    <!-- Для более стабильной записи аудио -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- Для устройств с микрофоном -->
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -13,11 +24,13 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SpeedRead2"
+        android:theme="@style/Theme.SpeedRead"
         tools:targetApi="31">
+
         <activity
-            android:name=".activities.SplashActivity"
-            android:exported="true">
+            android:name="com.example.speedread2.activities.SplashActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -25,52 +38,66 @@
         </activity>
 
         <activity
-            android:name=".activities.LoginActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.MainActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.RegistrationActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.PoemsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.MainActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.StoriesActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.PoemsActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.FablesActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.StoriesActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.ProfileActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.FablesActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.AcademyActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.ProfileActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.ShopActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.AcademyActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.ReadingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTop" />
 
         <activity
-            android:name=".activities.ShopActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.ReadingResultsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.ReadingActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.TongueTwisterActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.ReadingResultsActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.TestActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
-            android:name=".activities.TongueTwisterActivity"
-            android:exported="false" />
+            android:name="com.example.speedread2.activities.AchievementsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
     </application>
 

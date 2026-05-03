@@ -2,12 +2,16 @@ package com.example.speedread2.activities;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.widget.ImageButton;
+import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.speedread2.R;
+import com.example.speedread2.data.SettingsManager;
 import com.example.speedread2.database.AppDatabase;
 import com.example.speedread2.dao.ShopItemDao;
 import com.example.speedread2.dao.UserDao;
@@ -17,296 +21,225 @@ import com.example.speedread2.utils.BackgroundHelper;
 
 import java.util.List;
 
-/**
- * Activity для магазина
- * Отображает персонажа (синхрон с забегами) и товары в виде квадратиков
- * Позволяет покупать предметы за монетки
- */
+import kotlinx.coroutines.BuildersKt;
+import kotlinx.coroutines.Dispatchers;
+
 public class ShopActivity extends AppCompatActivity {
 
-    // Элементы интерфейса
-    private ImageButton btnBack;
+    private ImageView ivCharacter;
     private TextView tvCoins;
-    private TextView tvCategoryBackground;
-    private TextView tvItem1, tvItem2, tvItem3, tvItem4;
+    private TextView tvCategoryBackground, tvCategoryAvatar;
     
-    // База данных
-    private AppDatabase database;
+    private final TextView[] itemTexts = new TextView[4];
+    private final ImageView[] itemImages = new ImageView[4];
+    private final View[] itemCards = new View[4];
+    
     private ShopItemDao shopItemDao;
     private UserDao userDao;
     private int currentUserId;
+    private User currentUser;
     
-    // Текущая выбранная категория
-    private String currentCategory = "Фон";
+    private String currentCategory = "theme";
     private List<ShopItem> currentItems;
+    private SettingsManager settingsManager;
 
-    /**
-     * Вызывается при создании Activity
-     * Инициализирует элементы интерфейса и настраивает обработчики событий
-     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_shop);
 
+        settingsManager = new SettingsManager(this);
         BackgroundHelper.applyBackground(this);
 
-        // Инициализация базы данных
-        database = AppDatabase.getInstance(this);
+        AppDatabase database = AppDatabase.getInstance(this);
         shopItemDao = database.shopItemDao();
         userDao = database.userDao();
         
-        // Получаем ID текущего пользователя
-        android.content.SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
         currentUserId = prefs.getInt("currentUserId", -1);
 
-        // Инициализация элементов интерфейса
-        btnBack = findViewById(R.id.btnBack);
-        tvCoins = findViewById(R.id.tvCoins);
-        tvCategoryBackground = findViewById(R.id.tvCategoryBackground);
-        tvItem1 = findViewById(R.id.tvItem1);
-        tvItem2 = findViewById(R.id.tvItem2);
-        tvItem3 = findViewById(R.id.tvItem3);
-        tvItem4 = findViewById(R.id.tvItem4);
-
-        // Загружаем данные пользователя (количество монет)
+        initViews();
         loadUserData();
-
-        // Обработчик кнопки назад - возвращает на экран профиля
-        btnBack.setOnClickListener(v -> finish());
-        
-        // Обработчики переключения категорий
-        tvCategoryBackground.setOnClickListener(v -> switchCategory("Фон"));
-        
-        // Устанавливаем начальную категорию
-        switchCategory("Фон");
-        
-        // Обработчики покупки товаров
-        setupItemClickListeners();
+        switchCategory("theme");
     }
 
-    /**
-     * Загружает количество монет из БД и отображает их
-     */
+    private void initViews() {
+        findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        tvCoins = findViewById(R.id.tvCoins);
+        ivCharacter = findViewById(R.id.ivCharacter);
+        tvCategoryBackground = findViewById(R.id.tvCategoryBackground);
+        tvCategoryAvatar = findViewById(R.id.tvCategoryAvatar);
+
+        itemTexts[0] = findViewById(R.id.tvItem1);
+        itemTexts[1] = findViewById(R.id.tvItem2);
+        itemTexts[2] = findViewById(R.id.tvItem3);
+        itemTexts[3] = findViewById(R.id.tvItem4);
+
+        itemImages[0] = findViewById(R.id.ivItemImg1);
+        itemImages[1] = findViewById(R.id.ivItemImg2);
+        itemImages[2] = findViewById(R.id.ivItemImg3);
+        itemImages[3] = findViewById(R.id.ivItemImg4);
+
+        itemCards[0] = findViewById(R.id.cardItem1);
+        itemCards[1] = findViewById(R.id.cardItem2);
+        itemCards[2] = findViewById(R.id.cardItem3);
+        itemCards[3] = findViewById(R.id.cardItem4);
+
+        tvCategoryBackground.setOnClickListener(v -> switchCategory("theme"));
+        tvCategoryAvatar.setOnClickListener(v -> switchCategory("avatar"));
+
+        for (int i = 0; i < 4; i++) {
+            final int index = i;
+            itemCards[i].setOnClickListener(v -> onItemClicked(index));
+        }
+    }
+
     private void loadUserData() {
-        if (currentUserId != -1) {
-            User user = userDao.getUserById(currentUserId);
-            if (user != null) {
-                tvCoins.setText(String.valueOf(user.coins));
-            } else {
-                tvCoins.setText("0");
+        new Thread(() -> {
+            if (currentUserId != -1) {
+                currentUser = userDao.getUserById(currentUserId);
+                if (currentUser != null) {
+                    runOnUiThread(() -> {
+                        tvCoins.setText(String.valueOf(currentUser.coins));
+                        updateCharacterPreview();
+                    });
+                }
             }
+        }).start();
+    }
+
+    private void updateCharacterPreview() {
+        if (currentUser == null) return;
+        
+        String avatarName = currentUser.getSelectedAvatar();
+        if ("Кот".equals(avatarName)) {
+            ivCharacter.setImageResource(R.drawable.ic_profile_avatar);
         } else {
-            tvCoins.setText("0");
-        }
-    }
-    
-    /**
-     * Настраивает обработчики кликов на товары
-     */
-    private void setupItemClickListeners() {
-        tvItem1.setOnClickListener(v -> purchaseItem(0));
-        tvItem2.setOnClickListener(v -> purchaseItem(1));
-        tvItem3.setOnClickListener(v -> purchaseItem(2));
-        tvItem4.setOnClickListener(v -> purchaseItem(3));
-    }
-    
-    /**
-     * Обрабатывает покупку товара (с примеркой)
-     */
-    private void purchaseItem(int index) {
-        if (currentItems == null || index >= currentItems.size()) {
-            return;
-        }
-        
-        ShopItem item = currentItems.get(index);
-        User user = userDao.getUserById(currentUserId);
-        
-        if (user == null) {
-            android.widget.Toast.makeText(this, "Ошибка: пользователь не найден", android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
-        // Проверяем, не куплен ли уже товар
-        if (item.isPurchased == 1) {
-            // Если уже куплен, просто применяем
-            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            prefs.edit().putString("selectedBackground", item.name).apply();
-            switchCategory(currentCategory);
-            android.widget.Toast.makeText(this, "Фон применен!", android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
-        // Проверяем, достаточно ли монет
-        if (user.coins < item.price) {
-            android.widget.Toast.makeText(this, "Недостаточно монет", android.widget.Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
-        // Показываем диалог с примеркой
-        showPreviewDialog(item, user);
-    }
-    
-    /**
-     * Показывает диалог с примеркой фона перед покупкой
-     */
-    private void showPreviewDialog(ShopItem item, User user) {
-        androidx.appcompat.app.AlertDialog.Builder builder = new androidx.appcompat.app.AlertDialog.Builder(this);
-        builder.setTitle("Примерка фона: " + item.name);
-        builder.setMessage("Цена: " + item.price + " монет\n\nВы хотите применить этот фон?");
-        
-        // Создаем View для примера
-        android.view.View previewView = new android.view.View(this);
-        Integer backgroundDrawable = BackgroundHelper.getBackgroundDrawable(item.name);
-        if (backgroundDrawable != null) {
-            previewView.setBackgroundResource(backgroundDrawable);
-        } else {
-            previewView.setBackgroundColor(getBackgroundColor(item.name));
-        }
-        android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
-            android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 320);
-        params.setMargins(24, 16, 24, 16);
-        previewView.setLayoutParams(params);
-
-        androidx.cardview.widget.CardView previewCard = new androidx.cardview.widget.CardView(this);
-        previewCard.setRadius(24f);
-        previewCard.setCardElevation(8f);
-        previewCard.setUseCompatPadding(true);
-        previewCard.addView(previewView);
-
-        android.widget.TextView previewTitle = new android.widget.TextView(this);
-        previewTitle.setText("Предпросмотр фона");
-        previewTitle.setTextSize(18f);
-        previewTitle.setTextColor(0xFF1A1A1A);
-        previewTitle.setPadding(32, 8, 32, 8);
-
-        android.widget.TextView previewHint = new android.widget.TextView(this);
-        previewHint.setText("После покупки этот фон будет использоваться на игровых экранах.");
-        previewHint.setTextSize(13f);
-        previewHint.setTextColor(0xFF666666);
-        previewHint.setPadding(32, 0, 32, 8);
-
-        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
-        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
-        layout.setPadding(12, 16, 12, 8);
-        layout.addView(previewTitle);
-        layout.addView(previewCard);
-        layout.addView(previewHint);
-
-        builder.setView(layout);
-        
-        builder.setPositiveButton("Купить и применить", (dialog, which) -> {
-            // Покупаем товар
-            user.coins -= item.price;
-            userDao.updateCoins(currentUserId, user.coins);
-            
-            item.isPurchased = 1;
-            shopItemDao.updateShopItem(item);
-            
-            // Сохраняем выбранный фон в SharedPreferences
-            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            prefs.edit().putString("selectedBackground", item.name).apply();
-            
-            // Обновляем отображение
-            loadUserData();
-            switchCategory(currentCategory);
-            
-            android.widget.Toast.makeText(this, "Товар куплен и применен!", android.widget.Toast.LENGTH_SHORT).show();
-        });
-        
-        builder.setNegativeButton("Отмена", null);
-        
-        builder.show();
-    }
-    
-    /**
-     * Возвращает цвет фона по имени (для предпросмотра)
-     */
-    private int getBackgroundColor(String backgroundName) {
-        switch (backgroundName) {
-            case "Синий фон":
-                return 0xFF2196F3; // Синий
-            case "Звездный фон":
-                return 0xFF0a0e27; // Темно-синий для звездного фона
-            case "Красный фон":
-                return 0xFFF44336; // Красный
-            case "Фиолетовый фон":
-                return 0xFF9C27B0; // Фиолетовый
-            default:
-                return 0xFFFFFFFF; // Белый по умолчанию
+            ivCharacter.setImageResource(R.drawable.stickman_face);
         }
     }
 
-    /**
-     * Переключает категорию товаров и обновляет отображение
-     * @param category - название категории: "Питомец" или "Фон"
-     */
     private void switchCategory(String category) {
         currentCategory = category;
         
-        // Сбрасываем стиль всех категорий
-        tvCategoryBackground.setTextColor(0xFF757575);
-        
-        // Выделяем выбранную категорию синим цветом
-        switch (category) {
-            case "Фон":
-                tvCategoryBackground.setTextColor(getResources().getColor(R.color.primary_blue, null));
-                // Загружаем товары из БД
-                currentItems = shopItemDao.getShopItemsByType("background");
-                // Обновляем названия товаров
-                updateItemDisplay();
-                break;
+        if (category.equals("theme")) {
+            tvCategoryBackground.setAlpha(1.0f);
+            tvCategoryAvatar.setAlpha(0.6f);
+        } else {
+            tvCategoryBackground.setAlpha(0.6f);
+            tvCategoryAvatar.setAlpha(1.0f);
         }
+        
+        new Thread(() -> {
+            currentItems = shopItemDao.getShopItemsByType(category);
+            runOnUiThread(this::updateItemDisplay);
+        }).start();
     }
     
-    /**
-     * Обновляет отображение товаров
-     */
     private void updateItemDisplay() {
-        if (currentItems == null) {
-            return;
-        }
+        if (currentItems == null) return;
         
-        // Получаем выбранный фон из настроек
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        String selectedBackground = prefs.getString("selectedBackground", null);
-        
-        TextView[] itemViews = {tvItem1, tvItem2, tvItem3, tvItem4};
-        
-        for (int i = 0; i < itemViews.length; i++) {
+        String selectedBackground = prefs.getString("selectedBackground", "Классика");
+        String selectedAvatar = (currentUser != null) ? currentUser.getSelectedAvatar() : "";
+
+        for (int i = 0; i < 4; i++) {
             if (i < currentItems.size()) {
                 ShopItem item = currentItems.get(i);
-                String displayText = item.name;
+                itemCards[i].setVisibility(View.VISIBLE);
+                itemImages[i].setImageResource(item.imageRes);
+                
+                String status;
                 if (item.isPurchased == 1) {
-                    if (item.name.equals(selectedBackground)) {
-                        displayText += " (Выбрано)";
-                        itemViews[i].setTextColor(getResources().getColor(R.color.primary_blue, null));
-                    } else {
-                        displayText += " (Куплено)";
-                        itemViews[i].setTextColor(getResources().getColor(R.color.text_secondary, null));
-                    }
+                    boolean isSelected = currentCategory.equals("theme") ? 
+                        item.name.equals(selectedBackground) : item.name.equals(selectedAvatar);
+                    status = isSelected ? "Выбрано" : "Куплено";
                 } else {
-                    displayText += " (" + item.price + " монет)";
-                    itemViews[i].setTextColor(getResources().getColor(R.color.black, null));
+                    status = item.price + " монет";
                 }
-                itemViews[i].setText(displayText);
+                
+                itemTexts[i].setText(String.format("%s\n%s", item.name, status));
             } else {
-                itemViews[i].setText("");
+                itemCards[i].setVisibility(View.INVISIBLE);
             }
         }
     }
 
-    /**
-     * Вызывается при возврате на этот экран
-     * Обновляет количество монет на случай изменений
-     */
-    @Override
-    protected void onResume() {
-        super.onResume();
-        BackgroundHelper.applyBackground(this);
-        // Обновляем монетки при возврате на экран
-        loadUserData();
-        // Обновляем отображение товаров
-        switchCategory(currentCategory);
+    private void onItemClicked(int index) {
+        if (currentItems == null || index >= currentItems.size()) return;
+        ShopItem item = currentItems.get(index);
+
+        if (item.isPurchased == 1) {
+            applyItem(item);
+        } else {
+            if (currentUser != null && currentUser.coins >= item.price) {
+                showPurchaseDialog(item);
+            } else {
+                Toast.makeText(this, "Недостаточно монет!", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private void applyItem(ShopItem item) {
+        if (item.type.equals("theme")) {
+            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+            prefs.edit().putString("selectedBackground", item.name).apply();
+            
+            new Thread(() -> {
+                try {
+                    BuildersKt.runBlocking(Dispatchers.getIO(), (scope, continuation) -> {
+                        return settingsManager.setSelectedTheme(item.id, continuation);
+                    });
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }).start();
+
+            BackgroundHelper.applyBackground(this);
+            Toast.makeText(this, "Фон изменен", Toast.LENGTH_SHORT).show();
+        } else {
+            new Thread(() -> {
+                currentUser.setSelectedAvatar(item.name);
+                userDao.updateUser(currentUser);
+                
+                try {
+                    BuildersKt.runBlocking(Dispatchers.getIO(), (scope, continuation) -> {
+                        String key = item.resourceKey != null ? item.resourceKey : item.name;
+                        return settingsManager.setSelectedAvatar(key, continuation);
+                    });
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+                
+                runOnUiThread(() -> {
+                    updateCharacterPreview();
+                    Toast.makeText(ShopActivity.this, "Аватар изменен", Toast.LENGTH_SHORT).show();
+                    updateItemDisplay();
+                });
+            }).start();
+        }
+        updateItemDisplay();
+    }
+
+    private void showPurchaseDialog(ShopItem item) {
+        new AlertDialog.Builder(this)
+            .setTitle("Покупка")
+            .setMessage("Купить " + item.name + " за " + item.price + " монет?")
+            .setPositiveButton("Да", (dialog, which) -> {
+                new Thread(() -> {
+                    currentUser.coins -= item.price;
+                    userDao.updateCoins(currentUserId, currentUser.coins);
+                    
+                    item.setIsPurchased(1);
+                    shopItemDao.updateShopItem(item);
+                    
+                    runOnUiThread(() -> {
+                        tvCoins.setText(String.valueOf(currentUser.coins));
+                        applyItem(item);
+                    });
+                }).start();
+            })
+            .setNegativeButton("Отмена", null)
+            .show();
     }
 }

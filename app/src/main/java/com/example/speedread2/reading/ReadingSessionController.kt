@@ -2,105 +2,126 @@ package com.example.speedread2.reading
 
 import android.content.Context
 import com.example.speedread2.speech.SpeechEngine
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
+import com.example.speedread2.speech.TokenUnit
+import com.example.speedread2.speech.PhraseUnit
+import com.example.speedread2.speech.PhraseAlignmentState
+import com.example.speedread2.speech.ReadingScore
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
-class ReadingSessionController(
-    private val speechEngine: SpeechEngine,
-    private val normalizer: TextNormalizer = TextNormalizer()
+class ReadingSessionController @JvmOverloads constructor(
+    private val speechEngine: SpeechEngine
 ) {
 
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var aligner: TextAligner? = null
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var aligner: PhraseAligner? = null
     private var started = false
-    private var mode: ReadingMode = ReadingMode.STORY
+    private var startTime: Long = 0
+    private var lastProcessedText = ""
+    private var isPaused = false
 
     private val _state = MutableStateFlow(ReadingUiState())
     val state: StateFlow<ReadingUiState> = _state.asStateFlow()
 
-    fun setMode(readingMode: ReadingMode) {
-        mode = readingMode
-        _state.update { it.copy(mode = readingMode) }
-
-        if (itHasTokens()) {
-            aligner = TextAligner(_state.value.tokens, normalizer, mode)
-            _state.update { it.copy(progress = aligner?.currentState()) }
-        }
-    }
-
     fun loadExerciseText(rawText: String) {
-        val lines = rawText.lines()
-        val tokens = mutableListOf<TokenUnit>()
-        var tokenIndex = 0
+        val allTokens = mutableListOf<TokenUnit>()
+        val phrases = mutableListOf<PhraseUnit>()
+        var tokenGlobalIndex = 0
 
-        lines.forEachIndexed { lineIndex, line ->
-            val normalizedLine = normalizer.normalize(line)
-            if (normalizedLine.isBlank()) return@forEachIndexed
+        val words = rawText.split(Regex("\\s+")).filter { it.isNotBlank() }
 
-            normalizedLine.split(' ')
-                .filter { it.isNotBlank() }
-                .forEach { token ->
-                    tokens += TokenUnit(
-                        raw = token,
-                        normalized = token,
-                        tokenIndex = tokenIndex++,
-                        lineIndex = lineIndex
-                    )
-                }
+        words.forEachIndexed { index, word ->
+            allTokens.add(
+                TokenUnit(
+                    raw = word,
+                    normalized = word.lowercase(),
+                    tokenIndex = index,
+                    lineIndex = index / 7
+                )
+            )
         }
 
-        aligner = TextAligner(tokens, normalizer, mode)
-        _state.value = ReadingUiState(
-            tokens = tokens,
-            mode = mode,
-            progress = aligner?.currentState(),
-            isListening = false,
-            speechDetected = false
-        )
+        words.chunked(7).forEachIndexed { phraseIndex, phraseWords ->
+            val phraseTokens = phraseWords.mapIndexed { _, word ->
+                TokenUnit(
+                    raw = word,
+                    normalized = word.lowercase(),
+                    tokenIndex = tokenGlobalIndex++,
+                    lineIndex = phraseIndex
+                )
+            }
+            phrases.add(PhraseUnit(phraseTokens, phraseIndex))
+        }
+
+        aligner = PhraseAligner(phrases)
+        _state.update {
+            it.copy(
+                tokens = allTokens,
+                phrases = phrases,
+                progress = aligner?.buildState(),
+                isReady = it.isReady
+            )
+        }
     }
 
-    fun initialize(context: Context, config: SpeechEngine.Config = SpeechEngine.Config()) {
+    fun initialize(context: Context, baseConfig: SpeechEngine.Config = SpeechEngine.Config()) {
         speechEngine.initialize(
             context = context,
-            config = config,
             callback = object : SpeechEngine.Callback {
+                override fun onReady() {
+                    _state.update { it.copy(isReady = true, error = null) }
+                }
+
                 override fun onPartialText(text: String) {
-                    processRecognizedText(text, isFinal = false)
+                    if (started && !isPaused && text.isNotBlank() && text != lastProcessedText) {
+                        lastProcessedText = text
+                        _state.update { it.copy(partialAsrText = text, speechDetected = true) }
+                        processRecognizedText(text)
+                    }
                 }
 
                 override fun onFinalText(text: String) {
-                    processRecognizedText(text, isFinal = true)
+                    if (started && !isPaused && text.isNotBlank() && text != lastProcessedText) {
+                        lastProcessedText = text
+                        _state.update { it.copy(finalAsrText = text, speechDetected = true) }
+                        processRecognizedText(text)
+                    }
                 }
 
                 override fun onError(error: String) {
-                    _state.update {
-                        it.copy(
-                            isListening = false,
-                            error = error
-                        )
-                    }
+                    _state.update { it.copy(isListening = false, error = error) }
                 }
-            }
+            },
+            config = baseConfig
         )
     }
 
     fun start() {
         if (started) return
+        if (!_state.value.isReady) return
+
+        if (!isPaused) {
+            aligner?.resetStream()
+            startTime = System.currentTimeMillis()
+        }
+
         started = true
+        isPaused = false
+        lastProcessedText = ""
+
         speechEngine.startListening()
-        _state.update { it.copy(isListening = true, error = null) }
+        _state.update {
+            it.copy(isListening = true, error = null, speechDetected = false)
+        }
     }
 
     fun stop() {
         if (!started) return
         started = false
+        isPaused = true
         speechEngine.stopListening()
         _state.update { it.copy(isListening = false) }
     }
@@ -108,66 +129,67 @@ class ReadingSessionController(
     fun release() {
         started = false
         speechEngine.release()
-        val job = scope.coroutineContext[Job]
-        job?.cancel()
-        _state.update { it.copy(isListening = false, speechDetected = false) }
+        scope.coroutineContext[Job]?.cancel()
     }
 
-    private fun processRecognizedText(rawText: String, isFinal: Boolean) {
-        scope.launch {
-            val normalized = normalizer.normalize(rawText)
-            val localAligner = aligner ?: return@launch
-            val progress = localAligner.onRecognizedChunk(normalized)
-            val score = computeScore(progress)
+    fun skipCurrentWord() {
+        val currentState = _state.value
+        val progress = currentState.progress
+        if (progress != null && progress.totalMatchedWords < currentState.tokens.size) {
+            val currentWordIndex = progress.totalMatchedWords
+            val newMatchedIndices = progress.matchedTokenIndices.toMutableSet()
+            newMatchedIndices.add(currentWordIndex)
+
+            val newProgress = progress.copy(
+                matchedTokenIndices = newMatchedIndices,
+                totalMatchedWords = progress.totalMatchedWords + 1,
+                coveragePercent = ((progress.totalMatchedWords + 1) * 100 / currentState.tokens.size)
+            )
 
             _state.update {
-                it.copy(
-                    progress = progress,
-                    partialAsrText = if (isFinal) it.partialAsrText else normalized,
-                    finalAsrText = if (isFinal) normalized else it.finalAsrText,
-                    speechDetected = normalized.isNotBlank(),
-                    currentWordIndex = progress.activeTokenIndex,
-                    highlightedRange = IntRange(progress.lastStableIndex.coerceAtLeast(0), progress.activeTokenIndex.coerceAtLeast(0)),
-                    confidence = score.accuracyPercent / 100f,
-                    matchedPreview = normalized.take(64),
-                    isListening = !progress.isCompleted
-                )
-            }
-
-            if (progress.isCompleted && started) {
-                started = false
-                speechEngine.stopListening()
+                it.copy(progress = newProgress, currentWordIndex = newProgress.lastMatchedGlobalIndex + 1)
             }
         }
     }
 
-    private fun computeScore(progress: TextAligner.AlignmentState): ReadingScore {
-        val coveragePercent = progress.coveragePercent.coerceIn(0, 100)
+    private fun processRecognizedText(text: String) {
+        if (!started || isPaused) return
 
-        val recognized = progress.matchedWords.coerceAtLeast(1)
-        val exactEstimate = (progress.matchedWords - progress.weakMatches).coerceAtLeast(0)
-        val accuracyPercent = ((exactEstimate * 100.0) / recognized).toInt().coerceIn(0, 100)
+        scope.launch(Dispatchers.Default) {
+            val currentAligner = aligner ?: return@launch
+            val progress = currentAligner.onRecognizedChunk(text)
+            val totalTokens = _state.value.tokens.size
+            val score = computeScore(progress, totalTokens)
 
-        val fluencyPenalty = progress.skippedWords * 5 + progress.weakMatches * 2
-        val fluencyScore = (100 - fluencyPenalty).coerceIn(0, 100)
+            withContext(Dispatchers.Main) {
+                _state.update {
+                    it.copy(
+                        progress = progress,
+                        score = score,
+                        currentWordIndex = progress.lastMatchedGlobalIndex + 1,
+                        speechDetected = true,
+                        isListening = true
+                    )
+                }
+            }
+        }
+    }
 
-        val completionScore = if (progress.isCompleted) 100 else coveragePercent
+    private fun computeScore(progress: PhraseAlignmentState, totalTokens: Int): ReadingScore {
+        val matchedCount = progress.totalMatchedWords
+        val coveragePercent = if (totalTokens > 0) (matchedCount * 100 / totalTokens) else 0
 
-        // Requested weighted approach: 50% coverage, 30% accuracy, 20% fluency.
-        val readingScore = (
-            coveragePercent * 0.5 +
-                accuracyPercent * 0.3 +
-                fluencyScore * 0.2
-            ).toInt().coerceIn(0, 100)
+        val elapsedTime = System.currentTimeMillis() - startTime
+        val minutes = (elapsedTime / 60000.0).coerceAtLeast(0.1)
+        val wpm = if (matchedCount >= 5) (matchedCount / minutes).toInt() else 0
 
         return ReadingScore(
             coveragePercent = coveragePercent,
-            accuracyPercent = accuracyPercent,
-            fluencyScore = fluencyScore,
-            completionScore = completionScore,
-            readingScore = readingScore
+            accuracyPercent = coveragePercent,
+            fluencyScore = 100,
+            completionScore = if (progress.isCompleted) 100 else coveragePercent,
+            readingScore = coveragePercent,
+            wpm = wpm
         )
     }
-
-    private fun itHasTokens(): Boolean = _state.value.tokens.isNotEmpty()
 }

@@ -13,12 +13,6 @@ public class User {
     @ColumnInfo(name = "username")
     public String username;
 
-    @ColumnInfo(name = "email")
-    public String email;
-
-    @ColumnInfo(name = "password")
-    public String password;
-
     @ColumnInfo(name = "level", defaultValue = "1")
     public int level = 1;
 
@@ -28,35 +22,32 @@ public class User {
     @ColumnInfo(name = "coins", defaultValue = "100")
     public int coins = 100;
 
-    @ColumnInfo(name = "created_at")
-    public String createdAt = "";
+    @ColumnInfo(name = "selected_avatar", defaultValue = "stickman_face")
+    public String selectedAvatar = "stickman_face";
 
-    // Пустой конструктор для Room
+    @ColumnInfo(name = "selected_theme_id", defaultValue = "1")
+    public int selectedThemeId = 1;
+
     public User() {
     }
 
-    // Конструктор
     @Ignore
-    public User(String username, String email, String password, String createdAt) {
+    public User(String username) {
         this.username = username;
-        this.email = email;
-        this.password = password;
-        this.createdAt = createdAt;
     }
 
-    // Геттеры
     public int getId() { return id; }
-    public String getUsername() { return username; }
-    public String getEmail() { return email; }
-    public String getPassword() { return password; }
-    public int getLevel() { return level; }
-    public int getExperience() { return experience; }
-    public int getCoins() { return coins; }
-    public String getCreatedAt() { return createdAt; }
-
-    // Сеттеры
     public void setId(int id) { this.id = id; }
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+    public int getLevel() { return level; }
     public void setLevel(int level) { this.level = level; }
+    public int getExperience() { return experience; }
     public void setExperience(int experience) { this.experience = experience; }
+    public int getCoins() { return coins; }
     public void setCoins(int coins) { this.coins = coins; }
+    public String getSelectedAvatar() { return selectedAvatar; }
+    public void setSelectedAvatar(String selectedAvatar) { this.selectedAvatar = selectedAvatar; }
+    public int getSelectedThemeId() { return selectedThemeId; }
+    public void setSelectedThemeId(int selectedThemeId) { this.selectedThemeId = selectedThemeId; }
 }

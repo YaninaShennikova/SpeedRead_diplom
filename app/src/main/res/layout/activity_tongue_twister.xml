@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@drawable/bg_screen_playful"
     android:padding="16dp">
 
@@ -10,41 +10,74 @@
         android:id="@+id/btnBack"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_gravity="start"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="Назад"
         android:padding="8dp"
-        android:src="@drawable/ic_arrow_back" />
+        android:src="@drawable/ic_arrow_back"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
-    <LinearLayout
+    <!-- Карточка с текстом и скроллом -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/textCard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="2dp"
+        app:cardBackgroundColor="@color/surface"
+        app:strokeColor="@color/stroke_soft"
+        app:strokeWidth="1.5dp"
+        app:layout_constraintBottom_toTopOf="@+id/buttonContainer"
+        app:layout_constraintTop_toBottomOf="@+id/btnBack">
 
-        <TextView
-            android:id="@+id/tvCurrentLine"
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_panel_soft"
-            android:elevation="4dp"
-            android:gravity="center"
-            android:lineSpacingExtra="4dp"
-            android:minHeight="180dp"
-            android:padding="20dp"
-            android:text="Нажмите кнопку, чтобы начать чтение скороговорки"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:layout_height="match_parent"
+            android:padding="16dp"
+            android:scrollbars="vertical"
+            android:fillViewport="true">
+
+            <com.example.speedread2.reading.KaraokeReadingView
+                android:id="@+id/karaokeView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+        </ScrollView>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <LinearLayout
+        android:id="@+id/buttonContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_marginBottom="16dp"
+        app:layout_constraintBottom_toBottomOf="parent">
 
         <Button
             android:id="@+id/btnMicrophone"
             style="@style/ButtonModern"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_width="0dp"
+            android:layout_height="64dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
             android:text="Начать чтение" />
+
+        <Button
+            android:id="@+id/btnForceFinish"
+            style="@style/ButtonModern"
+            android:layout_width="wrap_content"
+            android:layout_height="64dp"
+            android:visibility="visible"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:text="ГОТОВО"
+            android:textColor="@color/white"
+            android:backgroundTint="@color/accent_purple" />
+
     </LinearLayout>
 
-</LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

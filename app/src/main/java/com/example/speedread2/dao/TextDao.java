@@ -11,7 +11,7 @@ import java.util.List;
 @Dao
 public interface TextDao {
     @Insert
-    void insertText(Text text);
+    long insertText(Text text);
 
     @Insert
     void insertTexts(List<Text> texts);
@@ -28,4 +28,3 @@ public interface TextDao {
     @Query("SELECT * FROM texts WHERE category_id = :categoryId AND difficulty_level = :difficulty")
     List<Text> getTextsByCategoryAndDifficulty(int categoryId, int difficulty);
 }
-

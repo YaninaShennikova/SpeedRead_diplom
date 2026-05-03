@@ -1,20 +1,33 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.SpeedRead2" parent="Theme.Material3.Light.NoActionBar">
+    <style name="Base.Theme.SpeedRead" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryContainer">@color/primary_light</item>
+        <item name="colorPrimaryContainer">@color/primary_soft</item>
         <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimaryContainer">@color/text_primary</item>
         <item name="colorSecondary">@color/accent_warning</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorError">#B00020</item>
+        <item name="colorAccent">@color/primary</item>
+
         <item name="android:colorBackground">@color/background</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="fontFamily">sans-serif-medium</item>
         <item name="android:statusBarColor" tools:targetApi="l">@color/background</item>
+
+        <!-- Bottom Navigation Customization -->
+        <item name="bottomNavigationStyle">@style/Widget.Material3.BottomNavigationView</item>
     </style>
 
-    <style name="Theme.SpeedRead2" parent="Base.Theme.SpeedRead2" />
+    <style name="Theme.SpeedRead" parent="Base.Theme.SpeedRead" />
+
+    <style name="App.CustomIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/primary_soft</item>
+        <item name="android:width">48dp</item>
+        <item name="android:height">32dp</item>
+    </style>
 
     <style name="TitleHuge">
         <item name="android:textSize">28sp</item>

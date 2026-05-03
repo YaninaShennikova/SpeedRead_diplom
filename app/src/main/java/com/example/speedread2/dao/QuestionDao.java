@@ -11,15 +11,17 @@ import java.util.List;
 @Dao
 public interface QuestionDao {
     @Insert
-    void insertQuestion(Question question);
+    long insertQuestion(Question question);
 
     @Insert
     void insertQuestions(List<Question> questions);
 
-    @Query("SELECT * FROM questions WHERE text_id = :textId LIMIT 2")
+    @Query("SELECT * FROM questions WHERE text_id = :textId")
     List<Question> getQuestionsByTextId(int textId);
+
+    @Query("SELECT * FROM questions WHERE literature_id = :litId")
+    List<Question> getQuestionsByLiteratureId(int litId);
 
     @Query("SELECT * FROM questions WHERE text_id = :textId")
     List<Question> getAllQuestionsByTextId(int textId);
 }
-

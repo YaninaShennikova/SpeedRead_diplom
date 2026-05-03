@@ -1,39 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="black">#111827</color>
+    <color name="white">#FFFFFF</color>
 
-    <color name="primary">#6C63FF</color>
-    <color name="primary_dark">#574FE6</color>
-    <color name="primary_light">#8B84FF</color>
+    <!-- Основная палитра (Indigo/Violet) -->
+    <color name="primary">#6366F1</color>
+    <color name="primary_dark">#4F46E5</color>
+    <color name="primary_light">#818CF8</color>
+    <color name="primary_soft">#F5F7FF</color>
 
-    <color name="accent_success">#22C55E</color>
+    <!-- Акценты -->
+    <color name="accent_success">#10B981</color>
+    <color name="accent_success_soft">#ECFDF5</color>
+
     <color name="accent_warning">#F59E0B</color>
+    <color name="accent_warning_soft">#FFFBEB</color>
+
     <color name="accent_error">#EF4444</color>
+    <color name="accent_error_soft">#FEF2F2</color>
 
-    <color name="background">#F8F7FF</color>
+    <color name="accent_info">#3B82F6</color>
+    <color name="accent_info_soft">#EFF6FF</color>
+
+    <!-- Нейтральные цвета - УБИРАЕМ ЗАТЕМНЕНИЕ -->
+    <color name="background">#FFFFFF</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_soft">#F3F1FF</color>
+    <color name="surface_variant">#F9FAFB</color> <!-- Едва заметный серый -->
+    <color name="surface_soft">#F5F7FF</color> <!-- Едва заметный голубой -->
 
-    <color name="text_primary">#1F2430</color>
-    <color name="text_secondary">#667085</color>
-    <color name="text_tertiary">#98A2B3</color>
+    <color name="text_primary">#111827</color>
+    <color name="text_secondary">#4B5563</color>
+    <color name="text_tertiary">#9CA3AF</color>
 
-    <color name="stroke">#E4E7EC</color>
-    <color name="stroke_soft">#EEF2F6</color>
+    <!-- Границы и разделители -->
+    <color name="stroke">#E5E7EB</color>
+    <color name="stroke_soft">#F3F4F6</color>
+
+    <!-- Градиенты -->
+    <color name="grad_start">#6366F1</color>
+    <color name="grad_end">#A855F7</color>
 
     <color name="coin_gold">#F59E0B</color>
     <color name="coin_gold_dark">#D97706</color>
 
-    <!-- Legacy aliases for existing code/resources -->
+    <color name="accent_purple_soft">#F3E5F5</color>
+
+
+    <!-- Legacy aliases -->
     <color name="primary_blue">@color/primary</color>
     <color name="primary_blue_dark">@color/primary_dark</color>
     <color name="primary_blue_light">@color/primary_light</color>
     <color name="accent_orange">@color/accent_warning</color>
     <color name="accent_green">@color/accent_success</color>
-    <color name="accent_purple">@color/primary_light</color>
-    <color name="accent_pink">@color/accent_error</color>
+    <color name="accent_purple">#A855F7</color>
+    <color name="accent_pink">#EC4899</color>
     <color name="background_light">@color/background</color>
     <color name="card_background">@color/surface</color>
-    <color name="light_gray">@color/stroke_soft</color>
+    <color name="light_gray">@color/surface_variant</color>
+    <color name="black_text_color">#212121</color>
 </resources>

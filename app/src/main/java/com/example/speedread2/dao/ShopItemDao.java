@@ -28,11 +28,4 @@ public interface ShopItemDao {
 
     @Query("SELECT * FROM shop_items WHERE type = :type")
     List<ShopItem> getShopItemsByType(String type);
-
-    @Query("SELECT * FROM shop_items WHERE is_purchased = 1")
-    List<ShopItem> getPurchasedItems();
-
-    @Query("UPDATE shop_items SET is_purchased = 1 WHERE id = :itemId")
-    void markAsPurchased(int itemId);
 }
-

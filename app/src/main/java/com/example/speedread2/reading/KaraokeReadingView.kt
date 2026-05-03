@@ -1,145 +1,222 @@
 package com.example.speedread2.reading
 
 import android.content.Context
-import android.graphics.Typeface
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
+import android.graphics.*
+import android.text.TextPaint
 import android.util.AttributeSet
-import android.util.TypedValue
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.core.content.ContextCompat
-import com.example.speedread2.R
+import android.view.View
+import com.example.speedread2.speech.TokenUnit
+import com.example.speedread2.speech.PhraseAlignmentState
+import com.example.speedread2.ui.theme.ThemeState
 
-/**
- * Continuous karaoke text renderer for reading flows.
- * Keeps neighboring lines visible and smoothly follows active token.
- */
 class KaraokeReadingView @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null
-) : ScrollView(context, attrs) {
+    context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
 
-    private data class LineUi(
-        val lineIndex: Int,
-        val startToken: Int,
-        val endToken: Int,
-        val tokens: List<String>,
-        val view: TextView
-    )
+    private var tokens: List<TokenUnit> = emptyList()
+    private var activeIndex: Int = -1
+    private var lastReportedIndex: Int = -1
+    private var matchedIndices: Set<Int> = emptySet()
 
-    private val container = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(6), dp(6), dp(6), dp(6))
+    private var isDarkTheme: Boolean = false
+
+    var onActiveWordLocationChanged: ((RectF) -> Unit)? = null
+
+    private val fontSize = 28f * resources.displayMetrics.scaledDensity
+    private val lineSpacingMultiplier = 1.6f
+    private val wordSpacing = 32f
+    private val horizontalPadding = 64f
+    private val verticalPadding = 64f
+
+    private fun getColorTextPrimary() = if (isDarkTheme) Color.WHITE else Color.parseColor("#0F172A")
+    private fun getColorTextSecondary() = if (isDarkTheme) Color.LTGRAY else Color.parseColor("#94A3B8")
+    private val colorSuccess = Color.parseColor("#059669")
+    private val colorActive = Color.parseColor("#4F46E5")
+
+    private fun getColorActiveBg() = if (isDarkTheme) Color.parseColor("#312E81") else Color.parseColor("#EEF2FF")
+    private fun getColorSuccessBg() = if (isDarkTheme) Color.parseColor("#064E3B") else Color.parseColor("#ECFDF5")
+
+    private val paintNormal = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = fontSize
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
 
-    private val lines = mutableListOf<LineUi>()
-
-    private val colorRead = ContextCompat.getColor(context, R.color.primary)
-    private val colorActive = ContextCompat.getColor(context, R.color.primary_dark)
-    private val colorAhead = ContextCompat.getColor(context, R.color.text_primary)
-    private val colorDim = ContextCompat.getColor(context, R.color.text_tertiary)
-
-    init {
-        isFillViewport = true
-        overScrollMode = OVER_SCROLL_NEVER
-        addView(container, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    private val paintMatched = TextPaint(paintNormal).apply {
+        color = colorSuccess
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    fun setTokens(tokens: List<TokenUnit>) {
-        container.removeAllViews()
-        lines.clear()
+    private val paintActive = TextPaint(paintNormal).apply {
+        color = colorActive
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
+    fun setTheme(theme: ThemeState) {
+        if (this.isDarkTheme != theme.isDark) {
+            this.isDarkTheme = theme.isDark
+            invalidate()
+        }
+    }
+
+    fun updateState(state: ReadingUiState) {
+        val tokensChanged = this.tokens != state.tokens
+        val indexChanged = this.activeIndex != state.currentWordIndex
+        val matchesChanged = this.matchedIndices != state.progress?.matchedTokenIndices
+
+        if (tokensChanged || indexChanged || matchesChanged) {
+            this.tokens = state.tokens
+            this.activeIndex = state.currentWordIndex
+            this.matchedIndices = state.progress?.matchedTokenIndices ?: emptySet()
+
+            if (tokensChanged) {
+                requestLayout()
+            }
+            invalidate()
+
+            if (indexChanged && activeIndex != -1 && activeIndex != lastReportedIndex) {
+                lastReportedIndex = activeIndex
+                post { reportActiveWordLocation() }
+            }
+        }
+    }
+
+    fun forceComplete() {
+        if (tokens.isEmpty()) return
+        matchedIndices = tokens.indices.toSet()
+        activeIndex = tokens.size - 1
+        invalidate()
+        post { reportActiveWordLocation() }
+    }
+
+    private fun reportActiveWordLocation() {
+        if (activeIndex < 0 || activeIndex >= tokens.size || width == 0) return
+
+        var xCursor = horizontalPadding
+        var yCursor = fontSize + verticalPadding
+        val lineHeight = fontSize * lineSpacingMultiplier
+        val widthLimit = width.toFloat()
+
+        for (i in 0..activeIndex) {
+            val token = tokens[i]
+            val wordText = token.raw
+
+            val textWidth = paintNormal.measureText(wordText)
+
+            if (xCursor + textWidth > widthLimit - horizontalPadding) {
+                xCursor = horizontalPadding
+                yCursor += lineHeight
+            }
+
+            if (i == activeIndex) {
+                val rectPaddingH = 16f
+                val rectPaddingV = 8f
+                val bgRect = RectF(
+                    xCursor - rectPaddingH,
+                    yCursor - fontSize * 0.85f - rectPaddingV,
+                    xCursor + textWidth + rectPaddingH,
+                    yCursor + fontSize * 0.25f + rectPaddingV
+                )
+                onActiveWordLocationChanged?.invoke(bgRect)
+                break
+            }
+            xCursor += textWidth + wordSpacing
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        if (tokens.isEmpty()) {
+            setMeasuredDimension(width, 0)
+            return
+        }
+
+        var xCursor = horizontalPadding
+        var yCursor = fontSize + verticalPadding
+        val lineHeight = fontSize * lineSpacingMultiplier
+        val widthLimit = width.toFloat()
+
+        for (token in tokens) {
+            val wordText = token.raw
+            if (wordText == "\n") {
+                xCursor = horizontalPadding
+                yCursor += lineHeight
+                continue
+            }
+
+            val textWidth = paintNormal.measureText(wordText)
+            if (xCursor + textWidth > widthLimit - horizontalPadding) {
+                xCursor = horizontalPadding
+                yCursor += lineHeight
+            }
+            xCursor += textWidth + wordSpacing
+        }
+
+        setMeasuredDimension(width, (yCursor + verticalPadding).toInt())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
         if (tokens.isEmpty()) return
 
-        val grouped = tokens.groupBy { it.lineIndex }.toSortedMap()
-        grouped.forEach { (lineIndex, lineTokens) ->
-            val lineWords = lineTokens.sortedBy { it.tokenIndex }
-            val start = lineWords.first().tokenIndex
-            val end = lineWords.last().tokenIndex
+        var xCursor = horizontalPadding
+        var yCursor = fontSize + verticalPadding
+        val lineHeight = fontSize * lineSpacingMultiplier
 
-            val tv = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-                setLineSpacing(0f, 1.15f)
-                setPadding(dp(8), dp(10), dp(8), dp(10))
-                setTextColor(colorAhead)
-                alpha = 0.95f
-                text = lineWords.joinToString(" ") { it.raw }
+        paintNormal.color = getColorTextPrimary()
+
+        for (index in tokens.indices) {
+            val token = tokens[index]
+            val wordText = token.raw
+
+            if (wordText == "\n") {
+                xCursor = horizontalPadding
+                yCursor += lineHeight
+                continue
             }
 
-            container.addView(tv, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(4)
-            })
+            val isMatched = matchedIndices.contains(index)
+            val isActive = index == activeIndex
 
-            lines += LineUi(
-                lineIndex = lineIndex,
-                startToken = start,
-                endToken = end,
-                tokens = lineWords.map { it.raw },
-                view = tv
-            )
-        }
-    }
-
-    fun render(state: TextAligner.AlignmentState?) {
-        if (state == null || lines.isEmpty()) return
-
-        val matched = state.matchedTokenIndices
-        val active = state.activeTokenIndex
-
-        lines.forEachIndexed { index, line ->
-            val text = SpannableString(line.tokens.joinToString(" "))
-            var cursor = 0
-            line.tokens.forEachIndexed { tokenOffset, token ->
-                val globalIndex = line.startToken + tokenOffset
-                val start = cursor
-                val end = cursor + token.length
-                val color = when {
-                    globalIndex in matched -> colorRead
-                    globalIndex == active -> colorActive
-                    else -> colorAhead
-                }
-                text.setSpan(ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                cursor = end + 1
+            val paint = when {
+                isActive -> paintActive
+                isMatched -> paintMatched
+                else -> paintNormal
             }
 
-            line.view.text = text
+            val textWidth = paint.measureText(wordText)
+            if (xCursor + textWidth > width - horizontalPadding) {
+                xCursor = horizontalPadding
+                yCursor += lineHeight
+            }
 
-            when {
-                line.endToken < active -> {
-                    line.view.alpha = 0.55f
-                    line.view.setTypeface(line.view.typeface, Typeface.NORMAL)
-                    line.view.setTextColor(colorDim)
-                }
-                line.startToken <= active && line.endToken >= active -> {
-                    line.view.alpha = 1f
-                    line.view.setTypeface(line.view.typeface, Typeface.BOLD)
-                }
-                else -> {
-                    line.view.alpha = if (index <= findLineIndexByToken(active) + 1) 0.95f else 0.82f
-                    line.view.setTypeface(line.view.typeface, Typeface.NORMAL)
+            if (isActive || isMatched) {
+                bgPaint.color = if (isActive) getColorActiveBg() else getColorSuccessBg()
+                val rectPaddingH = 16f
+                val rectPaddingV = 8f
+                val bgRect = RectF(
+                    xCursor - rectPaddingH,
+                    yCursor - fontSize * 0.85f - rectPaddingV,
+                    xCursor + textWidth + rectPaddingH,
+                    yCursor + fontSize * 0.25f + rectPaddingV
+                )
+
+                canvas.drawRoundRect(bgRect, 24f, 24f, bgPaint)
+
+                if (isActive) {
+                    bgPaint.style = Paint.Style.STROKE
+                    bgPaint.color = colorActive
+                    bgPaint.strokeWidth = 2f
+                    canvas.drawRoundRect(bgRect, 24f, 24f, bgPaint)
+                    bgPaint.style = Paint.Style.FILL
                 }
             }
-        }
 
-        smoothFollowActive(active)
-    }
-
-    private fun smoothFollowActive(activeTokenIndex: Int) {
-        val activeLinePos = findLineIndexByToken(activeTokenIndex)
-        if (activeLinePos < 0 || activeLinePos >= lines.size) return
-
-        val targetView = lines[activeLinePos].view
-        post {
-            val target = (targetView.top - height * 0.35f).toInt().coerceAtLeast(0)
-            smoothScrollTo(0, target)
+            canvas.drawText(wordText, xCursor, yCursor, paint)
+            xCursor += textWidth + wordSpacing
         }
     }
-
-    private fun findLineIndexByToken(tokenIndex: Int): Int {
-        return lines.indexOfFirst { tokenIndex in it.startToken..it.endToken }
-    }
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }

@@ -1,168 +1,186 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_playful"
-    android:padding="16dp">
-
-<LinearLayout
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
-
-    <ImageButton
-        android:id="@+id/btnBack"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="start"
-        android:src="@drawable/ic_arrow_back"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Назад"
-        android:padding="8dp" />
+    android:background="@color/background"
+    android:padding="24dp">
 
     <TextView
+        android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="🎉 Результаты чтения"
+        android:text="Чтение завершено!"
+        android:textColor="@color/text_primary"
         android:textSize="28sp"
         android:textStyle="bold"
-        android:textColor="@color/text_primary"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="20dp" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Stats Grid -->
     <LinearLayout
+        android:id="@+id/statsContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/bg_panel_soft"
-        android:padding="16dp"
-        android:layout_marginBottom="20dp">
+        android:layout_marginTop="32dp"
+        android:orientation="horizontal"
+        app:layout_constraintTop_toBottomOf="@id/tvTitle">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Скорость чтения"
-            android:textSize="16sp"
-            android:textColor="@color/text_secondary" />
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="2dp"
+            app:strokeWidth="2dp"
+            app:strokeColor="@color/surface_variant">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ОПЫТ"
+                    android:textColor="@color/accent_warning"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/tvXpGained"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="+0"
+                    android:textColor="@color/text_primary"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-        <TextView
-            android:id="@+id/tvReadingSpeed"
-            android:layout_width="wrap_content"
+        <!-- 🔥 ИЗМЕНЕНО: теперь МОНЕТКИ вместо точности -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="0 слов/мин"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:textColor="@color/primary_blue"
-            android:layout_marginBottom="12dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Чёткость"
-            android:textSize="16sp"
-            android:textColor="@color/text_secondary" />
-
-        <TextView
-            android:id="@+id/tvClarity"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0%"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent_green"
-            android:layout_marginBottom="12dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Понимание"
-            android:textSize="16sp"
-            android:textColor="@color/text_secondary" />
-
-        <TextView
-            android:id="@+id/tvComprehension"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0%"
-            android:textSize="24sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent_purple"
-            android:visibility="gone" />
-
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="2dp"
+            app:strokeWidth="2dp"
+            app:strokeColor="@color/surface_variant">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="МОНЕТЫ"
+                    android:textColor="@color/coin_gold"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/tvCoinsResult"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="+0"
+                    android:textColor="@color/coin_gold"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvQuestionText"
+    <!-- Speed Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/speedCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Вопрос"
+        android:layout_marginTop="16dp"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="2dp"
+        app:strokeWidth="2dp"
+        app:strokeColor="@color/surface_variant"
+        app:layout_constraintTop_toBottomOf="@id/statsContainer">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="20dp">
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ic_gamepad"
+                app:tint="@color/primary" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Скорость чтения"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/tvSpeedResult"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 слов/мин"
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Coins Awarded (оставляем но скроем или удалим) -->
+    <LinearLayout
+        android:id="@+id/coinsContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:visibility="gone"
+        android:background="@drawable/bg_panel_soft"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/speedCard">
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_coin" />
+        <TextView
+            android:id="@+id/tvCoinsGained"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="+0 монет"
+            android:textColor="@color/coin_gold"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btnFinishResults"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@drawable/btn_duo_primary"
+        android:text="ПРОДОЛЖИТЬ"
+        android:textColor="@color/white"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:textColor="@color/text_primary"
-        android:layout_marginBottom="12dp" />
+        app:backgroundTint="@null"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
-    <RadioGroup
-        android:id="@+id/rgAnswers"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:layout_marginBottom="16dp">
-
-        <RadioButton
-            android:id="@+id/rbOption1"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Вариант 1"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:padding="12dp" />
-
-        <RadioButton
-            android:id="@+id/rbOption2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Вариант 2"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:padding="12dp" />
-
-        <RadioButton
-            android:id="@+id/rbOption3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Вариант 3"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:padding="12dp" />
-
-        <RadioButton
-            android:id="@+id/rbOption4"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Вариант 4"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:padding="12dp" />
-
-    </RadioGroup>
-
-    <Button
-        android:id="@+id/btnNextQuestion"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Следующий вопрос"
-        android:layout_marginBottom="12dp"
-        style="@style/ButtonModern" />
-
-    <Button
-        android:id="@+id/btnFinish"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Завершить"
-        android:visibility="gone"
-        style="@style/ButtonModern" />
-
-</LinearLayout>
-
-</ScrollView>
+</androidx.constraintlayout.widget.ConstraintLayout>

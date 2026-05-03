@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_playful"
+    android:background="@android:color/transparent"
     android:orientation="vertical"
     android:paddingStart="20dp"
     android:paddingTop="16dp"
@@ -12,17 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
-        <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_alignParentStart="true"
-            android:background="@drawable/bg_panel_soft"
-            android:contentDescription="Назад"
-            android:padding="10dp"
-            android:src="@drawable/ic_arrow_back" />
-
         <TextView
+            android:id="@+id/tvTitleHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
@@ -30,14 +21,32 @@
             style="@style/Text.ScreenTitle" />
 
         <ImageButton
-            android:id="@+id/btnSort"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_alignParentEnd="true"
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
             android:background="@drawable/bg_panel_soft"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Назад"
+            android:padding="12dp"
+            android:src="@drawable/ic_arrow_back" />
+
+        <ImageButton
+            android:id="@+id/btnSort"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:background="@drawable/bg_panel_soft"
+            android:foreground="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Сортировка"
-            android:padding="10dp"
-            android:src="@android:drawable/ic_menu_sort_alphabetically" />
+            android:elevation="8dp"
+            android:translationZ="10dp"
+            android:padding="12dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:src="@drawable/ic_sort_custom" />
     </RelativeLayout>
 
     <TextView
@@ -82,6 +91,8 @@
                 android:paddingTop="8dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="8dp"
+                android:drawableStart="@drawable/ic_level_easy"
+                android:drawablePadding="6dp"
                 android:text="Лёгкие" />
 
             <TextView
@@ -95,6 +106,8 @@
                 android:paddingTop="8dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="8dp"
+                android:drawableStart="@drawable/ic_level_medium"
+                android:drawablePadding="6dp"
                 android:text="Средние" />
 
             <TextView
@@ -108,6 +121,8 @@
                 android:paddingTop="8dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="8dp"
+                android:drawableStart="@drawable/ic_level_hard"
+                android:drawablePadding="6dp"
                 android:text="Сложные" />
         </LinearLayout>
     </HorizontalScrollView>

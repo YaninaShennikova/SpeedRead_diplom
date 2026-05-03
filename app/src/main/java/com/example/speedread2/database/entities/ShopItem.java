@@ -23,7 +23,16 @@ public class ShopItem {
     public int imageRes;
 
     @ColumnInfo(name = "type")
-    public String type = "background";
+    public String type = "background"; // "background" or "avatar"
+
+    @ColumnInfo(name = "resource_key")
+    public String resourceKey;
+
+    @ColumnInfo(name = "is_default", defaultValue = "0")
+    public boolean isDefault = false;
+
+    @ColumnInfo(name = "is_dark", defaultValue = "0")
+    public int isDark = 0;
 
     @ColumnInfo(name = "is_purchased", defaultValue = "0")
     public int isPurchased = 0;
@@ -33,11 +42,24 @@ public class ShopItem {
     }
 
     @Ignore
-    public ShopItem(String name, String description, int price, int imageRes) {
+    public ShopItem(String name, String description, int price, int imageRes, String type, String resourceKey, boolean isDefault) {
         this.name = name;
         this.description = description;
         this.price = price;
         this.imageRes = imageRes;
+        this.type = type;
+        this.resourceKey = resourceKey;
+        this.isDefault = isDefault;
+    }
+
+    @Ignore
+    public ShopItem(String name, String description, int price, int imageRes, String type, int isDark) {
+        this.name = name;
+        this.description = description;
+        this.price = price;
+        this.imageRes = imageRes;
+        this.type = type;
+        this.isDark = isDark;
     }
 
     // Геттеры
@@ -47,8 +69,14 @@ public class ShopItem {
     public int getPrice() { return price; }
     public int getImageRes() { return imageRes; }
     public String getType() { return type; }
+    public String getResourceKey() { return resourceKey; }
+    public boolean isDefault() { return isDefault; }
+    public int getIsDark() { return isDark; }
     public int getIsPurchased() { return isPurchased; }
 
     // Сеттеры
+    public void setId(int id) { this.id = id; }
+    public void setResourceKey(String resourceKey) { this.resourceKey = resourceKey; }
+    public void setDefault(boolean aDefault) { isDefault = aDefault; }
     public void setIsPurchased(int isPurchased) { this.isPurchased = isPurchased; }
 }

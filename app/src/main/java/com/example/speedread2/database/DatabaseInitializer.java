@@ -1,537 +1,304 @@
 package com.example.speedread2.database;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Log;
 
+import com.example.speedread2.R;
 import com.example.speedread2.dao.CategoryDao;
 import com.example.speedread2.dao.QuestionDao;
 import com.example.speedread2.dao.ShopItemDao;
 import com.example.speedread2.dao.TextDao;
 import com.example.speedread2.dao.TongueTwisterDao;
+import com.example.speedread2.dao.UserDao;
+import com.example.speedread2.dao.UserStatsDao;
 import com.example.speedread2.database.entities.Category;
 import com.example.speedread2.database.entities.Question;
 import com.example.speedread2.database.entities.ShopItem;
 import com.example.speedread2.database.entities.Text;
 import com.example.speedread2.database.entities.TongueTwister;
+import com.example.speedread2.database.entities.User;
+import com.example.speedread2.database.entities.UserStats;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.lang.reflect.Type;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class DatabaseInitializer {
-    
+    private static final String TAG = "DatabaseInitializer";
+
     public static void initializeDatabase(Context context) {
         AppDatabase database = AppDatabase.getInstance(context);
-        
-        // Инициализируем категории
+
+        initializeDefaultUser(context, database.userDao(), database.userStatsDao());
         initializeCategories(database.categoryDao());
-        
-        // Инициализируем тексты
         List<Text> texts = initializeTexts(database.textDao(), database.categoryDao());
-        
-        // Инициализируем вопросы для текстов
         initializeQuestions(database.questionDao(), texts);
-        
-        // Инициализируем скороговорки
-        initializeTongueTwisters(database.tongueTwisterDao());
-        
-        // Инициализируем товары магазина
+        initializeTongueTwisters(context, database.tongueTwisterDao());
         initializeShopItems(database.shopItemDao());
     }
-    
+
+    private static void initializeDefaultUser(Context context, UserDao userDao, UserStatsDao userStatsDao) {
+        try {
+            User existingUser = userDao.getAnyUser();
+            int userId;
+            if (existingUser == null) {
+                User defaultUser = new User("Пользователь");
+                defaultUser.coins = 100;
+                defaultUser.level = 1;
+                defaultUser.experience = 0;
+                defaultUser.selectedAvatar = "stickman_face";
+                defaultUser.selectedThemeId = 1;
+
+                userId = (int) userDao.insertUser(defaultUser);
+
+                UserStats stats = new UserStats(userId);
+                stats.lastUpdated = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date());
+                userStatsDao.insertUserStats(stats);
+
+                Log.d(TAG, "Default user created with ID: " + userId);
+            } else {
+                userId = existingUser.id;
+                Log.d(TAG, "Existing user found with ID: " + userId);
+
+                if (userStatsDao.getUserStats(userId) == null) {
+                    UserStats stats = new UserStats(userId);
+                    stats.lastUpdated = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date());
+                    userStatsDao.insertUserStats(stats);
+                    Log.d(TAG, "Stats created for existing user");
+                }
+            }
+
+            SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
+            prefs.edit()
+                    .putInt("currentUserId", userId)
+                    .apply();
+
+        } catch (Exception e) {
+            Log.e(TAG, "Error initializing default user", e);
+        }
+    }
+
     private static void initializeCategories(CategoryDao categoryDao) {
         try {
-            // Проверяем, есть ли уже категории
             if (categoryDao.getAllCategories().isEmpty()) {
                 List<Category> categories = new ArrayList<>();
-                
-                categories.add(new Category("Стихи", "Коллекция стихотворений для тренировки чтения", 
-                    android.R.drawable.ic_menu_edit));
-                categories.add(new Category("Рассказы", "Короткие рассказы для развития скорости чтения", 
-                    android.R.drawable.ic_menu_view));
-                categories.add(new Category("Басни", "Басни для отработки выразительности чтения", 
-                    android.R.drawable.ic_menu_agenda));
-                
+                categories.add(new Category("Стихи", "Коллекция стихотворений для тренировки чтения", android.R.drawable.ic_menu_edit, 1, 0));
+                categories.add(new Category("Басни", "Басни для отработки выразительности чтения", android.R.drawable.ic_menu_agenda, 3, 300));
+                categories.add(new Category("Рассказы", "Короткие рассказы для развития скорости чтения", android.R.drawable.ic_menu_view, 5, 500));
+
                 categoryDao.insertCategories(categories);
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
-    
+
     private static List<Text> initializeTexts(TextDao textDao, CategoryDao categoryDao) {
         List<Text> texts = new ArrayList<>();
         try {
-            // Проверяем, есть ли уже тексты
-            List<Text> existingTexts = textDao.getAllTexts();
-            if (!existingTexts.isEmpty()) {
-                return existingTexts; // Возвращаем существующие тексты
-            }
-            
             List<Category> categories = categoryDao.getAllCategories();
             int poemsCategoryId = 0, storiesCategoryId = 0, fablesCategoryId = 0;
-            
+
             for (Category cat : categories) {
                 if ("Стихи".equals(cat.name)) poemsCategoryId = cat.id;
                 else if ("Рассказы".equals(cat.name)) storiesCategoryId = cat.id;
                 else if ("Басни".equals(cat.name)) fablesCategoryId = cat.id;
             }
-            
-            // Стихи
-            if (poemsCategoryId > 0) {
-                texts.add(new Text(poemsCategoryId, 
-                    "Белая берёза",
-                    "Под моим окном\nПринакрылась снегом,\nТочно серебром.\n\nНа пушистых ветках\nСнежною каймой\nРаспустились кисти\nБелой бахромой.",
-                    "Под моим окном\nПринакрылась снегом,\nТочно серебром.\n\nНа пушистых ветках\nСнежною каймой\nРаспустились кисти\nБелой бахромой.",
-                    "Сергей Есенин",
-                    1,
-                    25,
-                    15));
-                    
-                texts.add(new Text(poemsCategoryId,
-                    "Зимнее утро",
-                    "Мороз и солнце; день чудесный!\nЕщё ты дремлешь, друг прелестный —\nПора, красавица, проснись:\nОткрой сомкнуты негой взоры\nНавстречу северной Авроры,\nЗвездою севера явись!",
-                    "Мороз и солнце; день чудесный!\nЕщё ты дремлешь, друг прелестный —\nПора, красавица, проснись:\nОткрой сомкнуты негой взоры\nНавстречу северной Авроры,\nЗвездою севера явись!",
-                    "Александр Пушкин",
-                    2,
-                    30,
-                    15));
-                    
-                texts.add(new Text(poemsCategoryId,
-                    "У лукоморья дуб зелёный",
-                    "У лукоморья дуб зелёный;\nЗлатая цепь на дубе том:\nИ днём и ночью кот учёный\nВсё ходит по цепи кругом;\nИдёт направо — песнь заводит,\nНалево — сказку говорит.",
-                    "У лукоморья дуб зелёный;\nЗлатая цепь на дубе том:\nИ днём и ночью кот учёный\nВсё ходит по цепи кругом;\nИдёт направо — песнь заводит,\nНалево — сказку говорит.",
-                    "Александр Пушкин",
-                    3,
-                    35,
-                    15));
-            }
-            
-            // Рассказы
-            if (storiesCategoryId > 0) {
-                texts.add(new Text(storiesCategoryId,
-                    "Воробей",
-                    "Я возвращался с охоты и шёл по аллее сада. Собака бежала впереди меня. Вдруг она уменьшила свои шаги и начала красться, как бы зачуяв перед собою дичь. Я глянул вдоль аллеи и увидел молодого воробья с желтизной около клюва и пухом на голове. Он упал из гнезда и сидел неподвижно, беспомощно растопырив едва прораставшие крылышки.",
-                    "Я возвращался с охоты и шёл по аллее сада. Собака бежала впереди меня. Вдруг она уменьшила свои шаги и начала красться, как бы зачуяв перед собою дичь. Я глянул вдоль аллеи и увидел молодого воробья с желтизной около клюва и пухом на голове. Он упал из гнезда и сидел неподвижно, беспомощно растопырив едва прораставшие крылышки.",
-                    "Иван Тургенев",
-                    1,
-                    50,
-                    30));
-                    
-                texts.add(new Text(storiesCategoryId,
-                    "Каштанка",
-                    "Молодая рыжая собака — помесь такса с дворняжкой — очень похожая мордой на лисицу, бегала взад и вперёд по тротуару и беспокойно оглядывалась по сторонам. Изредка она останавливалась и, плача, приподнимая то одну озябшую лапу, то другую, старалась дать себе отчёт: как это могло случиться, что она заблудилась?",
-                    "Молодая рыжая собака — помесь такса с дворняжкой — очень похожая мордой на лисицу, бегала взад и вперёд по тротуару и беспокойно оглядывалась по сторонам. Изредка она останавливалась и, плача, приподнимая то одну озябшую лапу, то другую, старалась дать себе отчёт: как это могло случиться, что она заблудилась?",
-                    "Антон Чехов",
-                    2,
-                    60,
-                    30));
-            }
-            
-            // Басни
-            if (fablesCategoryId > 0) {
-                texts.add(new Text(fablesCategoryId,
-                    "Ворона и Лисица",
-                    "Уж сколько раз твердили миру,\nЧто лесть гнусна, вредна; но только всё не впрок,\nИ в сердце льстец всегда отыщет уголок.\n\nВороне где-то бог послал кусочек сыру;\nНа ель Ворона взгромоздясь,\nПозавтракать было совсем уж собралась,\nДа призадумалась, а сыр во рту держала.\nНа ту беду Лиса близехонько бежала.",
-                    "Уж сколько раз твердили миру,\nЧто лесть гнусна, вредна; но только всё не впрок,\nИ в сердце льстец всегда отыщет уголок.\n\nВороне где-то бог послал кусочек сыру;\nНа ель Ворона взгромоздясь,\nПозавтракать было совсем уж собралась,\nДа призадумалась, а сыр во рту держала.\nНа ту беду Лиса близехонько бежала.",
-                    "Иван Крылов",
-                    2,
-                    55,
-                    45));
-                    
-                texts.add(new Text(fablesCategoryId,
-                    "Стрекоза и Муравей",
-                    "Попрыгунья Стрекоза\nЛето красное пропела;\nОглянуться не успела,\nКак зима катит в глаза.\nПомертвело чисто поле;\nНет уж дней тех светлых боле,\nКак под каждым ей листком\nБыл готов и стол и дом.",
-                    "Попрыгунья Стрекоза\nЛето красное пропела;\nОглянуться не успела,\nКак зима катит в глаза.\nПомертвело чисто поле;\nНет уж дней тех светлых боле,\nКак под каждым ей листком\nБыл готов и стол и дом.",
-                    "Иван Крылов",
-                    1,
-                    40,
-                    45));
-            }
-            
-            if (!texts.isEmpty()) {
-                textDao.insertTexts(texts);
-                // После вставки получаем тексты с правильными ID из БД
-                texts = textDao.getAllTexts();
-            }
-            
-            return texts;
+
+            List<Text> existingTexts = textDao.getAllTexts();
+
+            // ===== ЛЕГКИЕ КОРОТКИЕ СТИХИ (УРОВЕНЬ 1) - ПРОСТЫЕ ДЛЯ РАСПОЗНАВАНИЯ =====
+
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Мишка",
+                    "Уронили мишку на пол,\nОторвали мишке лапу.\nВсё равно его не брошу —\nПотому что он хороший.",
+                    "А. Барто", 1, 20, 10);
+
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Зайка",
+                    "Зайку бросила хозяйка —\nПод дождём остался зайка.\nСо скамейки слезть не мог,\nВесь до ниточки промок.",
+                    "А. Барто", 1, 25, 10);
+
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Бычок",
+                    "Идёт бычок, качается,\nВздыхает на ходу:\n«Ох, досточка кончается,\nСейчас я упаду!»",
+                    "А. Барто", 1, 18, 10);
+
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Слон",
+                    "Спать пора! Уснул бычок,\nЛёг в коробку на бочок.\nСонный мишка лёг в кровать,\nТолько слон не хочет спать.\nГоловой кивает слон,\nОн слонихе шлёт поклон.",
+                    "А. Барто", 1, 35, 12);
+
+            // ===== СТИХИ ПОСЛОЖНЕЕ (УРОВЕНЬ 2) =====
+
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Мячик",
+                    "Наша Таня громко плачет:\nУронила в речку мячик.\nТише, Танечка, не плачь,\nНе утонет в речке мяч.",
+                    "А. Барто", 2, 25, 15);
+
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Флажок",
+                    "Горит на солнышке\nФлажок,\nСловно я\nОгонь зажёг.",
+                    "А. Барто", 2, 15, 15);
+
+            // ===== КОРОТКИЕ РАССКАЗЫ (ЛЕГКИЕ) =====
+
+            autoAddText(textDao, existingTexts, storiesCategoryId, "Котёнок",
+                    "Был у нас котёнок Васька. Он был маленький и пушистый. Васька любил играть с клубком ниток. Клубок катился, а котёнок бегал за ним. Весь день он играл, а вечером ложился спать на мою подушку. Я очень люблю своего котёнка!",
+                    "Народная", 2, 60, 20);
+
+            autoAddText(textDao, existingTexts, storiesCategoryId, "Лиса и Волк",
+                    "Жили-были лиса и волк. Лиса была хитрая, а волк глупый. Однажды лиса сказала волку: «Иди на речку, опусти хвост в прорубь и лови рыбу». Волк так и сделал. Хвост примерз, и волк еле убежал. Вот так обманула лиса глупого волка.",
+                    "Народная", 2, 70, 20);
+
+            // ===== БАСНИ =====
+
+            autoAddText(textDao, existingTexts, fablesCategoryId, "Лебедь, Рак и Щука",
+                    "Когда в товарищах согласья нет,\nНа лад их дело не пойдет,\nИ выйдет из него не дело, только мука.\n\nОднажды Лебедь, Рак да Щука\nВезти с поклажей воз взялись,\nИ вместе трое все в него впряглись;\nИз кожи лезут вон, а возу всё нет ходу.\nДа Лебедь рвется в облака,\nРак пятится назад, а Щука тянет в воду.\nКто виноват из них, кто прав — судить не нам;\nДа только воз и ныне там.",
+                    "И.А. Крылов", 3, 150, 30);
+
+            autoAddText(textDao, existingTexts, fablesCategoryId, "Стрекоза и Муравей",
+                    "Попрыгунья Стрекоза\nЛето красное пропела;\nОглянуться не успела,\nКак зима катит в глаза.\nПомертвело чисто поле;\nНет уж дней тех светлых боле,\nКак под каждым ей листком\nБыл готов и стол и дом.\n\nВсё прошло: с зимой холодной\nНужда, голод настает;\nСтрекоза уж не поет,\nИ кому же в ум пойдет\nНа желудок петь голодный!\nЗлой тоской удручена,\nК Муравью ползет она:\n«Не оставь меня, кум милой!\nДай ты мне собраться с силой\nИ до вешних только дней\nПрокорми и обогрей!»\n\n«Кумушка, мне странно это:\nДа работала ль ты в лето?»\nГоворит ей Муравей.\n«До того ль, голубчик, было?\nВ мягких муравах у нас\nПесни, резвость всякий час,\nТак что голову вскружило».\n«А, так ты...» — «Я без души\nЛето целое всё пела».\n«Ты всё пела? Это дело:\nТак поди же, попляши!»",
+                    "И.А. Крылов", 3, 250, 35);
+
+            return textDao.getAllTexts();
         } catch (Exception e) {
             e.printStackTrace();
         }
         return new ArrayList<>();
     }
-    
+
+    private static void autoAddText(TextDao textDao, List<Text> existing, int catId, String title, String content, String author, int level, int words, int coins) {
+        if (catId <= 0) return;
+        for (Text t : existing) {
+            if (t.title.equals(title)) return;
+        }
+        String lines = content.replace("\n", " ");
+        textDao.insertText(new Text(catId, title, content, lines, author, level, words, coins));
+    }
+
     private static void initializeQuestions(QuestionDao questionDao, List<Text> texts) {
         try {
-            // Проверяем, есть ли уже вопросы
-            if (texts.isEmpty()) {
-                return; // Нет текстов - не создаем вопросы
-            }
-            
-            // Проверяем, есть ли уже вопросы для первого текста
-            Text firstText = texts.get(0);
-            if (firstText.id == 0) {
-                // Тексты еще не вставлены в БД - пропускаем создание вопросов
-                return;
-            }
-            
-            List<Question> existingQuestions = questionDao.getAllQuestionsByTextId(firstText.id);
-            if (!existingQuestions.isEmpty()) {
-                return; // Вопросы уже есть
-            }
-            
-            List<Question> questions = new ArrayList<>();
-            
-            // Находим тексты по названиям (используем тексты из БД, а не из списка)
-            Text vorbeyText = null;
-            Text kashankaText = null;
-            Text voronaText = null;
-            Text strekozaText = null;
-            Text berezaText = null;
-            Text zimneeUtroText = null;
-            Text lukomoryeText = null;
-            
             for (Text text : texts) {
-                // Убеждаемся, что текст уже в БД (id > 0)
-                if (text.id == 0) continue;
-                
-                if ("Воробей".equals(text.title)) vorbeyText = text;
-                else if ("Каштанка".equals(text.title)) kashankaText = text;
-                else if ("Ворона и Лисица".equals(text.title)) voronaText = text;
-                else if ("Стрекоза и Муравей".equals(text.title)) strekozaText = text;
-                else if ("Белая берёза".equals(text.title)) berezaText = text;
-                else if ("Зимнее утро".equals(text.title)) zimneeUtroText = text;
-                else if ("У лукоморья дуб зелёный".equals(text.title)) lukomoryeText = text;
-            }
-            
-            // Вопросы для стихов
-            if (berezaText != null) {
-                questions.add(new Question(berezaText.id,
-                    "Что принакрыло березу?",
-                    "Снег",
-                    "Дождь",
-                    "Листва",
-                    "Иней"));
-            }
+                if (!questionDao.getQuestionsByTextId(text.id).isEmpty()) continue;
 
-            if (zimneeUtroText != null) {
-                questions.add(new Question(zimneeUtroText.id,
-                    "Какая погода описана в начале?",
-                    "Мороз и солнце",
-                    "Дождь и ветер",
-                    "Туман",
-                    "Гроза"));
-            }
+                List<Question> questionsToAdd = new ArrayList<>();
 
-            if (lukomoryeText != null) {
-                questions.add(new Question(lukomoryeText.id,
-                    "Кто ходит по цепи кругом?",
-                    "Кот учёный",
-                    "Руслан",
-                    "Богатырь",
-                    "Леший"));
-            }
+                if (text.title.equals("Мишка")) {
+                    questionsToAdd.add(new Question(text.id, "Что случилось с мишкой?", "Оторвали лапу", "Он упал", "Он убежал", "Он уснул"));
+                    questionsToAdd.add(new Question(text.id, "Что решил автор?", "Не бросать мишку", "Выбросить мишку", "Починить мишку", "Подарить мишку"));
+                } else if (text.title.equals("Зайка")) {
+                    questionsToAdd.add(new Question(text.id, "Кто бросил зайку?", "Хозяйка", "Девочка", "Мальчик", "Собака"));
+                    questionsToAdd.add(new Question(text.id, "Почему зайка промок?", "Под дождём", "В речке", "В луже", "В снегу"));
+                } else if (text.title.equals("Бычок")) {
+                    questionsToAdd.add(new Question(text.id, "Что делает бычок?", "Качается", "Стоит", "Бежит", "Лежит"));
+                    questionsToAdd.add(new Question(text.id, "Чего боится бычок?", "Упасть", "Темноты", "Волка", "Воды"));
+                } else if (text.title.equals("Слон")) {
+                    questionsToAdd.add(new Question(text.id, "Кто не хочет спать?", "Слон", "Бычок", "Мишка", "Зайка"));
+                    questionsToAdd.add(new Question(text.id, "Что делает слон?", "Кивает головой", "Поёт", "Пляшет", "Бегает"));
+                } else if (text.title.equals("Мячик")) {
+                    questionsToAdd.add(new Question(text.id, "Как зовут девочку?", "Таня", "Маша", "Катя", "Оля"));
+                    questionsToAdd.add(new Question(text.id, "Что уронила Таня?", "Мячик", "Куклу", "Книгу", "Ручку"));
+                } else if (text.title.equals("Котёнок")) {
+                    questionsToAdd.add(new Question(text.id, "Как звали котёнка?", "Васька", "Мурка", "Барсик", "Рыжик"));
+                    questionsToAdd.add(new Question(text.id, "С чем играл котёнок?", "С клубком", "С мячиком", "С бумагой", "С веревкой"));
+                } else if (text.title.equals("Лиса и Волк")) {
+                    questionsToAdd.add(new Question(text.id, "Кто был хитрый?", "Лиса", "Волк", "Оба", "Никто"));
+                    questionsToAdd.add(new Question(text.id, "Что случилось с хвостом волка?", "Примерз", "Отвалился", "Замерз", "Пропал"));
+                } else if (text.title.equals("Лебедь, Рак и Щука")) {
+                    questionsToAdd.add(new Question(text.id, "Что везли герои?", "Воз", "Сани", "Лодку", "Телегу"));
+                    questionsToAdd.add(new Question(text.id, "Кто тянул в воду?", "Щука", "Лебедь", "Рак", "Все вместе"));
+                } else if (text.title.equals("Стрекоза и Муравей")) {
+                    questionsToAdd.add(new Question(text.id, "Что делала Стрекоза летом?", "Пела", "Работала", "Спала", "Играла"));
+                    questionsToAdd.add(new Question(text.id, "К кому пришла Стрекоза зимой?", "К Муравью", "К Жуку", "К Пауку", "К Пчеле"));
+                }
 
-            // Вопросы для "Воробей"
-            if (vorbeyText != null) {
-                questions.add(new Question(vorbeyText.id,
-                    "Кто был главным героем рассказа?",
-                    "Воробей",
-                    "Собака",
-                    "Охотник",
-                    "Кошка"));
-                
-                questions.add(new Question(vorbeyText.id,
-                    "Где находился воробей?",
-                    "В саду",
-                    "В лесу",
-                    "В парке",
-                    "На улице"));
-            }
-            
-            // Вопросы для "Каштанка"
-            if (kashankaText != null) {
-                questions.add(new Question(kashankaText.id,
-                    "Какого цвета была собака?",
-                    "Рыжая",
-                    "Чёрная",
-                    "Белая",
-                    "Серая"));
-                
-                questions.add(new Question(kashankaText.id,
-                    "Что случилось с собакой?",
-                    "Она заблудилась",
-                    "Она потеряла хозяина",
-                    "Она убежала",
-                    "Она заболела"));
-            }
-            
-            // Вопросы для "Ворона и Лисица"
-            if (voronaText != null) {
-                questions.add(new Question(voronaText.id,
-                    "Что держала Ворона во рту?",
-                    "Сыр",
-                    "Хлеб",
-                    "Мясо",
-                    "Орех"));
-                
-                questions.add(new Question(voronaText.id,
-                    "Кто пытался забрать еду у Вороны?",
-                    "Лиса",
-                    "Волк",
-                    "Медведь",
-                    "Заяц"));
-            }
-            
-            // Вопросы для "Стрекоза и Муравей"
-            if (strekozaText != null) {
-                questions.add(new Question(strekozaText.id,
-                    "Какое время года наступило?",
-                    "Зима",
-                    "Весна",
-                    "Лето",
-                    "Осень"));
-                
-                questions.add(new Question(strekozaText.id,
-                    "Что делала Стрекоза летом?",
-                    "Пела",
-                    "Работала",
-                    "Спала",
-                    "Играла"));
-            }
-            
-            if (!questions.isEmpty()) {
-                questionDao.insertQuestions(questions);
+                if (!questionsToAdd.isEmpty()) {
+                    questionDao.insertQuestions(questionsToAdd);
+                }
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
-    
-    private static void initializeTongueTwisters(TongueTwisterDao tongueTwisterDao) {
+
+    private static void initializeTongueTwisters(Context context, TongueTwisterDao tongueTwisterDao) {
         try {
-            if (tongueTwisterDao.getAllTongueTwisters().isEmpty()) {
-            List<TongueTwister> tongueTwisters = new ArrayList<>();
-            
-            // Добавляем скороговорки из PDF файла
-            tongueTwisters.add(new TongueTwister(
-                "Бредут бобры",
-                "Бредут бобры в сыры боры. Бобры храбры, а для бобрят добры.",
-                "б, р",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Все бобры добры",
-                "Все бобры добры для своих бобрят.",
-                "б, р",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Белый снег",
-                "Белый снег, белый мел, белый заяц тоже бел. А вот белка не бела – белой даже не была.",
-                "б",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Бык тупогуб",
-                "Бык тупогуб, тупогубенький бычок, у быка бела губа была тупа.",
-                "б, п",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Водовоз",
-                "Водовоз вёз воду из-под водопровода.",
-                "в, п",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Свиристель",
-                "Свиристель свиристит свирелью.",
-                "в, с",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Тридцать три корабля",
-                "Тридцать три корабля лавировали, лавировали, да не вылавировали.",
-                "в, т, р",
-                3));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Выдра у выдры",
-                "Выдра у выдры норовила вырвать рыбу.",
-                "в, р",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Дятел",
-                "Дятел дуб долбил, долбил, продалбливал, да не продолбил и не выдолбил.",
-                "д, б, л",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Два дровосека",
-                "Два дровосека, два дроворуба, два дровокола говорили про Ларьку, про Варьку, про Ларину жену.",
-                "д, р",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "У ежа ежата",
-                "У ежа ежата, у ужа ужата.",
-                "ж",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Жужжит жужелица",
-                "Жужжит-жужжит жужелица, жужжит да кружится. Говорю ей, не жужжи, не кружись, а ты лучше спать ложись. Всех соседей перебудишь, коль жужжать под ухом будешь.",
-                "ж",
-                3));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Ярослав и Ярославна",
-                "Ярослав и Ярославна поселились в Ярославле. В Ярославле живут славно Ярослав и Ярославна.",
-                "й, р, в",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Все скороговорки",
-                "Все скороговорки не перевыскороговоришь.",
-                "к, в",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "У Кондрата",
-                "У Кондрата куртка коротковата.",
-                "к, т, р",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Идет с козой",
-                "Идет с козой косой козел.",
-                "к, з, с",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Колотил Клим",
-                "Колотил Клим в один блин клин.",
-                "к, л",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Краб крабу",
-                "Краб крабу сделал грабли, подарил грабли крабу – грабъ граблями гравий, краб.",
-                "к, р, г",
-                3));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Кукушка",
-                "Кукушка кукушонку купила капюшон, надел кукушонок капюшон, в капюшоне кукушонок смешон.",
-                "к, ш, п, н",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Карл украл",
-                "Карл украл у Клары кораллы, а Клара украла у Карла кларнет.",
-                "к, р, л",
-                3));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Королева",
-                "Королева кавалеру подарила каравеллу.",
-                "к, р, в, л",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Курьера курьер",
-                "Курьера курьер обгоняет в карьер.",
-                "к, р",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Коси коса",
-                "Коси, коса, пока роса, роса долой – и мы домой.",
-                "к, с",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Наш Полкан",
-                "Наш Полкан из Байкала лакал. Лакал Полкан, лакал, да не мелел Байкал.",
-                "к, л, б",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Около колодца",
-                "Около колодца кольцо не найдётся.",
-                "к, л, ц",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Шла Саша",
-                "Шла Саша по шоссе, несла сушку на шесте и сосала сушку.",
-                "ш, с",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Шесть мышат",
-                "Шесть мышат в камышах шуршат.",
-                "ш",
-                1));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Два щенка",
-                "Два щенка щека к щеке щиплют щеку в уголке.",
-                "ш, к",
-                3));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Саша шустро",
-                "Саша шустро сушит сушки. Сушек высушил штук шесть. И смешно спешат старушки Сушек Сашиных поесть.",
-                "ш, с",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Тщетно тщится",
-                "Тщетно тщится щука ущемить леща.",
-                "щ, т",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Щеночкам",
-                "Щеночкам щеточками чистили щечки.",
-                "щ, ч",
-                2));
-                
-            tongueTwisters.add(new TongueTwister(
-                "Волки рыщут",
-                "Волки рыщут – пищу ищут.",
-                "щ, т",
-                1));
-                
-            tongueTwisterDao.insertTongueTwisters(tongueTwisters);
-        }
+            List<TongueTwister> existing = tongueTwisterDao.getAllTongueTwisters();
+
+            InputStream is = context.getAssets().open("tongue_twisters.json");
+            InputStreamReader reader = new InputStreamReader(is);
+
+            Type listType = new TypeToken<List<Map<String, Object>>>(){}.getType();
+            List<Map<String, Object>> fromJson = new Gson().fromJson(reader, listType);
+
+            List<TongueTwister> toAdd = new ArrayList<>();
+            for (Map<String, Object> map : fromJson) {
+                String text = (String) map.get("text");
+                if (text == null) continue;
+
+                boolean alreadyExists = false;
+                for (TongueTwister ex : existing) {
+                    if (ex.content.equals(text)) {
+                        alreadyExists = true;
+                        break;
+                    }
+                }
+                if (alreadyExists) continue;
+
+                String sounds = (String) map.get("sounds");
+                String difficultyStr = (String) map.get("difficulty");
+
+                int difficulty = 1;
+                if ("MEDIUM".equalsIgnoreCase(difficultyStr)) difficulty = 2;
+                else if ("HARD".equalsIgnoreCase(difficultyStr)) difficulty = 3;
+
+                String[] words = text.split("\\s+");
+                String title = words.length >= 2 ? words[0] + " " + words[1] : words[0];
+                if (title.length() > 20) title = title.substring(0, 20);
+
+                toAdd.add(new TongueTwister(title, text, sounds, difficulty));
+            }
+
+            if (!toAdd.isEmpty()) {
+                tongueTwisterDao.insertTongueTwisters(toAdd);
+                Log.d(TAG, "Successfully added " + toAdd.size() + " tongue twisters");
+            }
+
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "Error loading tongue twisters", e);
         }
     }
-    
+
     private static void initializeShopItems(ShopItemDao shopItemDao) {
         try {
-            if (shopItemDao.getAllShopItems().isEmpty()) {
-            List<ShopItem> shopItems = new ArrayList<>();
-            
-            // Фоны
-            shopItems.add(new ShopItem("Синий фон", "Классический синий фон", 50, 
-                android.R.drawable.ic_menu_gallery));
-            shopItems.add(new ShopItem("Звездный фон", "Загадочный звездный фон", 75, 
-                android.R.drawable.ic_menu_gallery));
-            shopItems.add(new ShopItem("Красный фон", "Энергичный красный фон", 100, 
-                android.R.drawable.ic_menu_gallery));
-            shopItems.add(new ShopItem("Фиолетовый фон", "Мистический фиолетовый фон", 150, 
-                android.R.drawable.ic_menu_gallery));
-            
-            shopItemDao.insertShopItems(shopItems);
-        }
+            List<ShopItem> existingItems = shopItemDao.getAllShopItems();
+
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Классика", "Стандартная светлая тема", 0, 0, "background", "theme_default", true));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Смайлик", "Базовый аватар", 0, R.drawable.stickman_face, "avatar", "stickman_face", true));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Поле", "Светлый фон с полем", 50, R.drawable.bereza_fon, "background", "bereza_fon", false));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Сладкий фон", "Розоватый сладкий фон", 75, R.drawable.sladkiy_fon, "background", "sladkiy_fon", false));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Звездный фон", "Космический фон", 100, R.drawable.zvezdny_fon, "background", "zvezdny_fon", false));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Лесной фон", "Спокойный лесной фон", 150, R.drawable.les_fon, "background", "les_fon", false));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Девчонка", "Аватар девочки", 60, R.drawable.devchonka_1, "avatar", "devchonka_1", false));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Смайл с усами", "Забавный смайлик", 40, R.drawable.smayl_s_usami, "avatar", "smayl_s_usami", false));
+            addShopItemIfMissing(shopItemDao, existingItems, new ShopItem("Космонавт", "Типо космонавт", 90, R.drawable.tipo_kosmonavt, "avatar", "tipo_kosmonavt", false));
+
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "Error initializing shop items", e);
         }
     }
-}
 
+    private static void addShopItemIfMissing(ShopItemDao shopItemDao, List<ShopItem> existing, ShopItem newItem) {
+        for (ShopItem item : existing) {
+            if (item.name.equals(newItem.name) || (item.resourceKey != null && item.resourceKey.equals(newItem.resourceKey))) {
+                return;
+            }
+        }
+        shopItemDao.insertShopItem(newItem);
+        Log.d(TAG, "Added new shop item: " + newItem.name);
+    }
+}
