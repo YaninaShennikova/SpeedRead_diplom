@@ -3,30 +3,33 @@
     <color name="black">#111827</color>
     <color name="white">#FFFFFF</color>
 
-    <!-- Основная палитра (Indigo/Violet) -->
+    <!-- Основная палитра -->
     <color name="primary">#6366F1</color>
     <color name="primary_dark">#4F46E5</color>
     <color name="primary_light">#818CF8</color>
     <color name="primary_soft">#F5F7FF</color>
 
+    <!-- Для тёмных фонов -->
+    <color name="text_on_dark">#FFFFFF</color>
+    <color name="text_on_dark_secondary">#CCCCCC</color>
+    <color name="card_dark_bg">#1E1E1E</color>
+    <color name="background_dark">#121212</color>
+
     <!-- Акценты -->
     <color name="accent_success">#10B981</color>
     <color name="accent_success_soft">#ECFDF5</color>
-
     <color name="accent_warning">#F59E0B</color>
     <color name="accent_warning_soft">#FFFBEB</color>
-
     <color name="accent_error">#EF4444</color>
     <color name="accent_error_soft">#FEF2F2</color>
-
     <color name="accent_info">#3B82F6</color>
     <color name="accent_info_soft">#EFF6FF</color>
 
-    <!-- Нейтральные цвета - УБИРАЕМ ЗАТЕМНЕНИЕ -->
+    <!-- Нейтральные цвета (светлая тема) -->
     <color name="background">#FFFFFF</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_variant">#F9FAFB</color> <!-- Едва заметный серый -->
-    <color name="surface_soft">#F5F7FF</color> <!-- Едва заметный голубой -->
+    <color name="surface_variant">#F9FAFB</color>
+    <color name="surface_soft">#F5F7FF</color>
 
     <color name="text_primary">#111827</color>
     <color name="text_secondary">#4B5563</color>
@@ -42,9 +45,10 @@
 
     <color name="coin_gold">#F59E0B</color>
     <color name="coin_gold_dark">#D97706</color>
+    <color name="gold">#FFD700</color>
+    <color name="gold_dark">#DAA520</color>
 
     <color name="accent_purple_soft">#F3E5F5</color>
-
 
     <!-- Legacy aliases -->
     <color name="primary_blue">@color/primary</color>

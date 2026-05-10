@@ -18,26 +18,15 @@ class RewardManager(private val userDao: UserDao) {
             }
         }
 
-        // Награды за литературу
-        const val REWARD_POEM = 15     // Стихи
-        const val REWARD_STORY = 30    // Рассказ
-        const val REWARD_FABLE = 45    // Басня
-        
-        // Опыт за действия
+        const val REWARD_POEM = 15
+        const val REWARD_STORY = 30
+        const val REWARD_FABLE = 45
         const val XP_READING = 20
         const val XP_TEST = 30
         const val XP_TONGUE_TWISTER = 10
-        
-        // Бонус за уровень
         const val LEVEL_UP_COIN_BONUS = 50
     }
 
-    /**
-     * Расчет монет за тест.
-     * 0 ошибок -> 10 монет
-     * 1 ошибка -> 5 монет
-     * >1 ошибки -> 0 монет
-     */
     fun calculateTestReward(errors: Int): Int {
         return when (errors) {
             0 -> 10
@@ -46,12 +35,6 @@ class RewardManager(private val userDao: UserDao) {
         }
     }
 
-    /**
-     * Расчет монет за скороговорку.
-     * Легкая (1) -> 3 монеты
-     * Средняя (2) -> 6 монет
-     * Сложная (3+) -> 10 монет
-     */
     fun calculateTongueTwisterReward(difficulty: Int): Int {
         return when (difficulty) {
             1 -> 3
@@ -60,21 +43,15 @@ class RewardManager(private val userDao: UserDao) {
         }
     }
 
-    /**
-     * Расчет монет за чтение литературы.
-     */
     fun calculateLiteratureReward(type: String?): Int {
         return when (type?.lowercase()) {
             "стихи", "стихотворение" -> REWARD_POEM
             "рассказ", "рассказы" -> REWARD_STORY
             "басня", "басни" -> REWARD_FABLE
-            else -> 20 // По умолчанию
+            else -> 20
         }
     }
 
-    /**
-     * Начисляет монеты пользователю.
-     */
     suspend fun grantCoins(userId: Int, coins: Int): Int = withContext(Dispatchers.IO) {
         if (coins <= 0) return@withContext 0
         val user = userDao.getUserById(userId) ?: return@withContext 0
@@ -82,35 +59,37 @@ class RewardManager(private val userDao: UserDao) {
         userDao.updateCoins(userId, newBalance)
         return@withContext newBalance
     }
-    
+
     /**
-     * Начисляет опыт и обрабатывает повышение уровня.
-     * Возвращает пару (новый опыт, произошло ли повышение уровня).
+     * 🔥 ИСПРАВЛЕНО: награда за уровень выдаётся ТОЛЬКО при достижении 2, 5, 10 уровня
      */
     suspend fun grantExperience(userId: Int, xp: Int): Pair<Int, Boolean> = withContext(Dispatchers.IO) {
         val user = userDao.getUserById(userId) ?: return@withContext 0 to false
-        
+
         var newExp = user.experience + xp
         var newLevel = user.level
         var leveledUp = false
-        
-        // Допустим, каждый уровень требует (level * 100) опыта
+        var levelReached = user.level  // запоминаем старый уровень
+
         var xpToNextLevel = newLevel * 100
         while (newExp >= xpToNextLevel) {
             newLevel++
             newExp -= xpToNextLevel
             leveledUp = true
             xpToNextLevel = newLevel * 100
-            
-            // Награда за повышение уровня
-            val currentUserCoins = userDao.getUserById(userId)?.coins ?: 0
-            userDao.updateCoins(userId, currentUserCoins + LEVEL_UP_COIN_BONUS)
         }
-        
+
         if (leveledUp) {
             userDao.updateLevel(userId, newLevel)
+
+            // 🔥 Награда за уровень ТОЛЬКО за 2, 5, 10 уровень
+            if (newLevel == 2 || newLevel == 5 || newLevel == 10) {
+                val currentUserCoins = userDao.getUserById(userId)?.coins ?: 0
+                userDao.updateCoins(userId, currentUserCoins + LEVEL_UP_COIN_BONUS)
+                Log.d("RewardManager", "🏆 Бонус за достижение $newLevel уровня: +$LEVEL_UP_COIN_BONUS монет")
+            }
         }
-        
+
         userDao.updateExperience(userId, newExp)
         return@withContext newExp to leveledUp
     }

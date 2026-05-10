@@ -1,5 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.SpeedRead" parent="Theme.Material3.Light.NoActionBar">
+    <!-- СВЕТЛАЯ ТЕМА -->
+    <style name="Theme.SpeedRead" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryContainer">@color/primary_soft</item>
         <item name="colorOnPrimary">@color/white</item>
@@ -15,13 +16,47 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="fontFamily">sans-serif-medium</item>
-        <item name="android:statusBarColor" tools:targetApi="l">@color/background</item>
 
-        <!-- Bottom Navigation Customization -->
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+
         <item name="bottomNavigationStyle">@style/Widget.Material3.BottomNavigationView</item>
     </style>
 
-    <style name="Theme.SpeedRead" parent="Base.Theme.SpeedRead" />
+    <!-- ТЁМНАЯ ТЕМА -->
+    <style name="Theme.SpeedRead.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/primary_light</item>
+        <item name="colorPrimaryContainer">@color/primary_dark</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_warning</item>
+        <item name="colorSurface">@color/card_dark_bg</item>
+        <item name="colorOnSurface">@color/white</item>
+        <item name="colorError">#B00020</item>
+        <item name="colorAccent">@color/primary_light</item>
+
+        <item name="android:colorBackground">@color/background_dark</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorSecondary">#CCCCCC</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">sans-serif-medium</item>
+
+        <item name="android:statusBarColor">@color/background_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:forceDarkAllowed">true</item>
+
+        <item name="bottomNavigationStyle">@style/Widget.Material3.BottomNavigationView</item>
+    </style>
+
+    <!-- 🔥 СТИЛЬ ДЛЯ БЕЛОГО ТЕКСТА С ЧЁРНОЙ ОБВОДКОЙ -->
+    <style name="WhiteTextWithStroke">
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:shadowColor">#000000</item>
+        <item name="android:shadowDx">1</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">2</item>
+    </style>
 
     <style name="App.CustomIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/primary_soft</item>

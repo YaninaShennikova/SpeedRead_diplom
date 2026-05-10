@@ -18,15 +18,22 @@
             android:layout_height="44dp"
             android:background="@drawable/bg_panel_soft"
             android:src="@drawable/ic_arrow_back"
-            android:layout_marginBottom="24dp"/>
+            android:layout_marginBottom="24dp"
+            android:visibility="gone"/>
 
         <TextView
+            style="@style/Text.ScreenTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="32dp"
             android:text="Что будем читать?"
-            style="@style/Text.ScreenTitle"
+            android:textColor="@android:color/white"
+            android:shadowColor="#000000"
+            android:shadowDx="2"
+            android:shadowDy="2"
+            android:shadowRadius="3"
             android:textSize="28sp"
-            android:layout_marginBottom="32dp"/>
+            android:layout_gravity="center"/>
 
         <!-- Стихи -->
         <com.google.android.material.card.MaterialCardView
@@ -91,9 +98,9 @@
             </androidx.constraintlayout.widget.ConstraintLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Басни -->
+        <!-- Стихи: больше слов -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardFables"
+            android:id="@+id/cardLongPoems"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
@@ -108,7 +115,7 @@
                 android:padding="12dp">
 
                 <View
-                    android:id="@+id/bgIconFables"
+                    android:id="@+id/bgIconLongPoems"
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:background="@drawable/bg_icon_warning"
@@ -117,60 +124,31 @@
                     app:layout_constraintBottom_toBottomOf="parent" />
 
                 <ImageView
-                    android:id="@+id/ivIconFables"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
-                    android:src="@drawable/ic_fables"
+                    android:src="@drawable/ic_poems"
                     app:tint="@color/accent_warning"
-                    app:layout_constraintStart_toStartOf="@id/bgIconFables"
-                    app:layout_constraintEnd_toEndOf="@id/bgIconFables"
-                    app:layout_constraintTop_toTopOf="@id/bgIconFables"
-                    app:layout_constraintBottom_toBottomOf="@id/bgIconFables" />
+                    app:layout_constraintStart_toStartOf="@id/bgIconLongPoems"
+                    app:layout_constraintEnd_toEndOf="@id/bgIconLongPoems"
+                    app:layout_constraintTop_toTopOf="@id/bgIconLongPoems"
+                    app:layout_constraintBottom_toBottomOf="@id/bgIconLongPoems" />
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/tvLongPoems"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
                     android:layout_marginStart="16dp"
-                    app:layout_constraintStart_toEndOf="@id/bgIconFables"
+                    android:text="Стихи: больше слов"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/text_primary"
+                    app:layout_constraintStart_toEndOf="@id/bgIconLongPoems"
                     app:layout_constraintTop_toTopOf="parent"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@id/lockFables">
-
-                    <TextView
-                        android:id="@+id/tvFables"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Басни"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary" />
-
-                    <TextView
-                        android:id="@+id/tvFablesLockInfo"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Доступно с 3 уровня"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_secondary"
-                        android:visibility="gone"
-                        tools:visibility="visible" />
-                </LinearLayout>
+                    app:layout_constraintEnd_toStartOf="@id/ivChevron2" />
 
                 <ImageView
-                    android:id="@+id/lockFables"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="8dp"
-                    android:src="@android:drawable/ic_lock_lock"
-                    app:tint="@color/text_tertiary"
-                    android:visibility="gone"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent" />
-
-                <ImageView
-                    android:id="@+id/ivChevron3"
+                    android:id="@+id/ivChevron2"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_marginEnd="8dp"
@@ -209,7 +187,6 @@
                     app:layout_constraintBottom_toBottomOf="parent" />
 
                 <ImageView
-                    android:id="@+id/ivIconStories"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:src="@drawable/ic_stories"
@@ -219,50 +196,22 @@
                     app:layout_constraintTop_toTopOf="@id/bgIconStories"
                     app:layout_constraintBottom_toBottomOf="@id/bgIconStories" />
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/tvStories"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
                     android:layout_marginStart="16dp"
+                    android:text="Рассказы"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/text_primary"
                     app:layout_constraintStart_toEndOf="@id/bgIconStories"
                     app:layout_constraintTop_toTopOf="parent"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@id/lockStories">
-
-                    <TextView
-                        android:id="@+id/tvStories"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Рассказы"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary" />
-
-                    <TextView
-                        android:id="@+id/tvStoriesLockInfo"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Доступно с 5 уровня"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_secondary"
-                        android:visibility="gone"
-                        tools:visibility="visible" />
-                </LinearLayout>
+                    app:layout_constraintEnd_toStartOf="@id/ivChevron3" />
 
                 <ImageView
-                    android:id="@+id/lockStories"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="8dp"
-                    android:src="@android:drawable/ic_lock_lock"
-                    app:tint="@color/text_tertiary"
-                    android:visibility="gone"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent" />
-
-                <ImageView
-                    android:id="@+id/ivChevron2"
+                    android:id="@+id/ivChevron3"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_marginEnd="8dp"
@@ -276,4 +225,5 @@
         </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>
+
 </ScrollView>

@@ -30,7 +30,8 @@
         <activity
             android:name="com.example.speedread2.activities.SplashActivity"
             android:exported="true"
-            android:screenOrientation="portrait">
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -40,64 +41,67 @@
         <activity
             android:name="com.example.speedread2.activities.MainActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.PoemsActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.StoriesActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
-            android:name="com.example.speedread2.activities.FablesActivity"
+            android:name="com.example.speedread2.activities.LongPoemsActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
-        <activity
-            android:name="com.example.speedread2.activities.ProfileActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-
-        <activity
-            android:name="com.example.speedread2.activities.AcademyActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
+        <!-- 🔥 AcademyFragment - это Fragment, НЕ activity! Удаляем эту строку -->
+        <!-- activity android:name="com.example.speedread2.activities.AcademyFragment" ... -->
 
         <activity
             android:name="com.example.speedread2.activities.ShopActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.ReadingActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:launchMode="singleTop" />
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.ReadingResultsActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.TongueTwisterActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.TestActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
         <activity
             android:name="com.example.speedread2.activities.AchievementsActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SpeedRead" />
 
     </application>
 

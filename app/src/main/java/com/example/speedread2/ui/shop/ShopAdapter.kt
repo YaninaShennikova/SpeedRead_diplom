@@ -34,52 +34,52 @@ class ShopAdapter(
         fun bind(item: ShopItemUiModel) {
             binding.tvName.text = item.name
             binding.tvDescription.text = item.description
-            
+
             val context = binding.root.context
-            
-            // Сбрасываем всё перед установкой, чтобы избежать глюков при переиспользовании View
+
             binding.ivPreview.setImageDrawable(null)
             binding.ivPreview.background = null
             binding.ivPreview.setPadding(0, 0, 0, 0)
-            
+
             if (item.imageRes == 0) {
-                // КЛАССИКА: Чисто белый фон
                 binding.ivPreview.setBackgroundColor(Color.WHITE)
             } else {
-                val isAvatar = item.resourceKey.contains("avatar") || item.resourceKey.contains("face")
-                
+                val isAvatar = item.resourceKey.contains("avatar") ||
+                        item.resourceKey.contains("face") ||
+                        item.resourceKey == "stickman_face" ||
+                        item.resourceKey == "devchonka_1" ||
+                        item.resourceKey == "smayl_s_usami" ||
+                        item.resourceKey == "tipo_kosmonavt"
+
                 if (isAvatar) {
-                    // АВАТАРЫ: используем FIT_CENTER вместо CENTER_INSIDE, чтобы они не были точками
                     binding.ivPreview.scaleType = ImageView.ScaleType.FIT_CENTER
-                    // Уменьшаем паддинг с 24 до 12, чтобы иконка была крупнее
-                    val padding = (12 * binding.root.resources.displayMetrics.density).toInt()
+                    val padding = (16 * binding.root.resources.displayMetrics.density).toInt()
                     binding.ivPreview.setPadding(padding, padding, padding, padding)
                     binding.ivPreview.setImageResource(item.imageRes)
-                    // Мягкий фон для аватара
                     binding.ivPreview.setBackgroundColor(ContextCompat.getColor(context, R.color.primary_soft))
                 } else {
-                    // ФОНЫ
                     binding.ivPreview.scaleType = ImageView.ScaleType.CENTER_CROP
                     binding.ivPreview.setImageResource(item.imageRes)
                 }
             }
-            
-            // Настройка кнопок
+
             when (item.state) {
                 ItemState.BUY -> {
                     binding.btnAction.text = "Купить ${item.price}"
                     binding.btnAction.isEnabled = true
-                    binding.cardView.strokeWidth = 0
+                    binding.cardView.strokeWidth = 2
+                    binding.cardView.strokeColor = ContextCompat.getColor(context, R.color.stroke_soft)
                 }
                 ItemState.SELECT -> {
                     binding.btnAction.text = "Выбрать"
                     binding.btnAction.isEnabled = true
-                    binding.cardView.strokeWidth = 0
+                    binding.cardView.strokeWidth = 3
+                    binding.cardView.strokeColor = ContextCompat.getColor(context, R.color.primary_light)
                 }
                 ItemState.SELECTED -> {
-                    binding.btnAction.text = "Выбрано"
+                    binding.btnAction.text = "✓"
                     binding.btnAction.isEnabled = false
-                    binding.cardView.strokeWidth = 4
+                    binding.cardView.strokeWidth = 6
                     binding.cardView.strokeColor = ContextCompat.getColor(context, R.color.primary)
                 }
             }

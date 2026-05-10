@@ -22,6 +22,7 @@ import com.example.speedread2.database.entities.TongueTwister;
 import com.example.speedread2.speech.SpeechEngine;
 import com.example.speedread2.reading.ReadingSessionController;
 import com.example.speedread2.reading.KaraokeReadingView;
+import com.example.speedread2.reading.ReadingUiState;
 import com.example.speedread2.speech.VoskSpeechEngine;
 import com.example.speedread2.utils.BackgroundHelper;
 
@@ -38,6 +39,7 @@ public class TongueTwisterActivity extends AppCompatActivity {
     private TongueTwister currentTongueTwister;
     private boolean isReading = false;
     private boolean isFinished = false;
+    private boolean isSpeaking = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -66,6 +68,7 @@ public class TongueTwisterActivity extends AppCompatActivity {
         btnBack.setOnClickListener(v -> finish());
 
         controller = new ReadingSessionController(new VoskSpeechEngine());
+        controller.setTongueTwisterMode(true);
         controller.loadExerciseText(currentTongueTwister.content);
 
         SpeechEngine.Config config = new SpeechEngine.Config("ru-RU", 16000, "vosk-model-small-ru-0.22");
@@ -91,14 +94,25 @@ public class TongueTwisterActivity extends AppCompatActivity {
             @Override
             public void run() {
                 if (controller != null && controller.getState().getValue() != null && !isFinished) {
-                    updateUI(controller.getState().getValue());
+                    ReadingUiState state = controller.getState().getValue();
+                    updateUI(state);
+
+                    // 🔥 ИСПРАВЛЕНО: используем поле speechDetected, а не метод
+                    boolean isCurrentlySpeaking = state.getSpeechDetected();
+                    if (isCurrentlySpeaking && !isSpeaking) {
+                        isSpeaking = true;
+                        controller.onSpeechStarted();
+                    } else if (!isCurrentlySpeaking && isSpeaking) {
+                        isSpeaking = false;
+                        controller.onSpeechEnded();
+                    }
                 }
                 handler.postDelayed(this, 200);
             }
         });
     }
 
-    private void updateUI(com.example.speedread2.reading.ReadingUiState state) {
+    private void updateUI(ReadingUiState state) {
         karaokeView.updateState(state);
 
         if (state.isListening() && !isFinished) {
@@ -126,6 +140,7 @@ public class TongueTwisterActivity extends AppCompatActivity {
             return;
         }
         isReading = true;
+        isSpeaking = false;
         controller.start();
     }
 
@@ -139,8 +154,19 @@ public class TongueTwisterActivity extends AppCompatActivity {
 
     private void finishReading() {
         if (isFinished) return;
-        isFinished = true;
 
+        // 🔥 Проверяем, что прочитано хотя бы 2 слова
+        ReadingUiState state = controller.getState().getValue();
+        int matchedWordsCount = state.getProgress() != null
+                ? state.getProgress().getTotalMatchedWords()
+                : 0;
+
+        if (matchedWordsCount < 2) {
+            Toast.makeText(this, "Прочитайте хотя бы 2 слова, чтобы завершить", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        isFinished = true;
         controller.stop();
 
         int difficulty = currentTongueTwister != null ? currentTongueTwister.difficulty : 1;
@@ -154,15 +180,10 @@ public class TongueTwisterActivity extends AppCompatActivity {
 
         int xpGained = 20;
 
-        int readingSpeed = 0;
-        if (controller.getState().getValue() != null && controller.getState().getValue().getScore() != null) {
-            readingSpeed = controller.getState().getValue().getScore().getWpm();
-        }
-
         Intent intent = new Intent(this, ReadingResultsActivity.class);
         intent.putExtra("textId", currentTongueTwister.id);
         intent.putExtra("literatureId", -1);
-        intent.putExtra("readingSpeed", readingSpeed);
+        intent.putExtra("readingSpeed", 0);
         intent.putExtra("rewardCoins", rewardCoins);
         intent.putExtra("xpGained", xpGained);
         intent.putExtra("isTongueTwister", true);

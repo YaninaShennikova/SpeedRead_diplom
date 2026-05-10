@@ -1,9 +1,11 @@
 package com.example.speedread2.activities
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -15,10 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import com.example.speedread2.R
 import com.example.speedread2.database.AppDatabase
 import com.example.speedread2.database.entities.Question
-import com.example.speedread2.database.entities.UserAchievement
 import com.example.speedread2.databinding.ActivityTestBinding
 import com.example.speedread2.utils.RewardManager
-import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +31,7 @@ class TestActivity : AppCompatActivity() {
     private var correctCount = 0
     private var textId = -1
     private var literatureId = -1
+    private var sourceCategory: String = "Стихи"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,7 @@ class TestActivity : AppCompatActivity() {
 
         textId = intent.getIntExtra("textId", -1)
         literatureId = intent.getIntExtra("literatureId", -1)
+        sourceCategory = intent.getStringExtra("sourceCategory") ?: "Стихи"
 
         if (textId == -1 && literatureId == -1) {
             Toast.makeText(this, "Ошибка: ID не передан", Toast.LENGTH_SHORT).show()
@@ -47,10 +49,6 @@ class TestActivity : AppCompatActivity() {
         }
 
         loadTestData()
-
-        binding.btnFinishTest.setOnClickListener {
-            finish()
-        }
     }
 
     private fun loadTestData() {
@@ -75,7 +73,7 @@ class TestActivity : AppCompatActivity() {
 
     private fun showQuestion() {
         if (currentIdx >= questions.size) {
-            finishTest()
+            showResultsDialog()
             return
         }
 
@@ -128,99 +126,89 @@ class TestActivity : AppCompatActivity() {
         showQuestion()
     }
 
-    private fun finishTest() {
-        binding.testProgressBar.progress = 100
-        binding.tvQuestion.visibility = View.GONE
-        binding.answersContainer.visibility = View.GONE
-
-        binding.tvResult.visibility = View.VISIBLE
-        binding.tvResult.text = "Результат: $correctCount из ${questions.size}"
-
-        binding.btnFinishTest.visibility = View.VISIBLE
-
-        saveResultsToProfile()
-    }
-
     private fun saveResultsToProfile() {
         val prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE)
         val userId = prefs.getInt("currentUserId", -1)
         if (userId == -1) return
 
         val errors = questions.size - correctCount
+        val coins = when (errors) {
+            0 -> 10
+            1 -> 5
+            else -> 0
+        }
+        val xp = 15
 
         lifecycleScope.launch(Dispatchers.IO) {
             val db = AppDatabase.getInstance(this@TestActivity)
             val rewardManager = RewardManager.getInstance(db.userDao())
 
-            // 🔥 НАЧИСЛЕНИЕ МОНЕТ ПО ПРАВИЛАМ ТЕСТА
-            val coins = when (errors) {
-                0 -> 10      // Все верно
-                1 -> 5       // Одна ошибка
-                else -> 0    // Больше одной ошибки
-            }
-
-            val xp = 15  // Опыт за тест
-
             rewardManager.grantCoins(userId, coins)
-            val (_, leveledUp) = rewardManager.grantExperience(userId, xp)
-
+            rewardManager.grantExperience(userId, xp)
             db.userStatsDao().incrementTestsPassed(userId)
-
-            // Код для достижения "Супер внимательный"
-            db.userStatsDao().incrementTestsCorrect(userId)
-            val stats = db.userStatsDao().getUserStats(userId)
-
-            val attentiveAchievement = db.achievementDao().getAchievementByKey("attentive")
-            val attentiveAchievementId = attentiveAchievement?.id
-
-            var alreadyUnlocked = false
-            if (attentiveAchievementId != null) {
-                alreadyUnlocked = db.achievementDao().isAchievementUnlocked(userId, attentiveAchievementId)
-            }
-
-            if (stats != null && stats.getTotalTestsCorrect() == 3 && !alreadyUnlocked && attentiveAchievementId != null) {
-                val user = db.userDao().getUserById(userId)
-                if (user != null) {
-                    db.userDao().updateCoins(userId, user.coins + 100)
-                }
-
-                db.achievementDao().insertUserAchievement(
-                    UserAchievement(userId, attentiveAchievementId, System.currentTimeMillis())
-                )
-
-                withContext(Dispatchers.Main) {
-                    showAchievementDialog()
-                }
-            }
-
-            withContext(Dispatchers.Main) {
-                var message = "Тест пройден! +$coins монет и +$xp XP"
-                if (leveledUp) {
-                    message += "\nНовый уровень!"
-                }
-
-                val snackbar = Snackbar.make(binding.root, message, Snackbar.LENGTH_INDEFINITE)
-                    .setAction("ОТЛИЧНО") { }
-                    .setBackgroundTint(ContextCompat.getColor(this@TestActivity, R.color.accent_purple))
-                    .setActionTextColor(ContextCompat.getColor(this@TestActivity, R.color.coin_gold))
-
-                val textView = snackbar.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
-                textView.textSize = 20f
-                textView.maxLines = 3
-                textView.setTextColor(ContextCompat.getColor(this@TestActivity, R.color.white))
-                textView.setTypeface(null, android.graphics.Typeface.BOLD)
-
-                snackbar.show()
-            }
         }
     }
 
-    private fun showAchievementDialog() {
-        val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("🏆 НОВОЕ ДОСТИЖЕНИЕ!")
-            .setMessage("Супер внимательный\nПравильно пройдено 3 теста\n\n+100 монет!")
-            .setPositiveButton("Отлично!") { _, _ -> }
+    private fun showResultsDialog() {
+        saveResultsToProfile()
+
+        // 🔥 Рассчитываем монеты за тест для отображения в диалоге
+        val errors = questions.size - correctCount
+        val testCoins = when (errors) {
+            0 -> 10
+            1 -> 5
+            else -> 0
+        }
+
+        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_test_result, null)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setView(dialogView)
+            .setCancelable(false)
             .create()
+
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val tvScore = dialogView.findViewById<TextView>(R.id.tvScore)
+        val tvMessage = dialogView.findViewById<TextView>(R.id.tvMessage)
+        val tvResultEmoji = dialogView.findViewById<TextView>(R.id.tvResultEmoji)
+        val tvTestCoins = dialogView.findViewById<TextView>(R.id.tvTestCoins)
+        val btnFinish = dialogView.findViewById<Button>(R.id.btnFinish)
+
+        tvScore.text = "$correctCount/${questions.size}"
+
+        // 🔥 Устанавливаем количество полученных монет
+        tvTestCoins.text = testCoins.toString()
+
+        val (emoji, messageText, messageColorRes) = when {
+            correctCount == questions.size && questions.size > 0 -> {
+                Triple("🏆", "Молодец! 🎉\nТы ответил на все вопросы правильно!", R.color.accent_success)
+            }
+            correctCount >= questions.size / 2 -> {
+                Triple("👍", "Так держать!\nЧуть-чуть не хватило до идеала.", R.color.accent_warning)
+            }
+            else -> {
+                Triple("📚", "Неплохо, но ты можешь лучше!\nПрочитай текст ещё раз и попробуй снова.", R.color.accent_info)
+            }
+        }
+
+        tvResultEmoji.text = emoji
+        tvMessage.text = messageText
+        tvMessage.setTextColor(ContextCompat.getColor(this, messageColorRes))
+
+        btnFinish.setOnClickListener {
+            dialog.dismiss()
+
+            val intent = when (sourceCategory) {
+                "Стихи" -> Intent(this, PoemsActivity::class.java)
+                "Стихи: больше слов" -> Intent(this, LongPoemsActivity::class.java)
+                "Рассказы" -> Intent(this, StoriesActivity::class.java)
+                else -> Intent(this, PoemsActivity::class.java)
+            }
+            intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+            startActivity(intent)
+            finish()
+        }
+
         dialog.show()
     }
 }

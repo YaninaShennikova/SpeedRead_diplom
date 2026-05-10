@@ -19,9 +19,15 @@ class ReadingSessionController @JvmOverloads constructor(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var aligner: PhraseAligner? = null
     private var started = false
-    private var startTime: Long = 0
+    private var totalSpeakingTimeMs: Long = 0
+    private var lastSpeechStartTime: Long = 0
     private var lastProcessedText = ""
     private var isPaused = false
+    private var isTongueTwisterMode = false
+
+    // Временные метки для расчета скорости
+    private var firstWordTimestamp: Long = 0
+    private var lastWordTimestamp: Long = 0
 
     private val _state = MutableStateFlow(ReadingUiState())
     val state: StateFlow<ReadingUiState> = _state.asStateFlow()
@@ -105,7 +111,10 @@ class ReadingSessionController @JvmOverloads constructor(
 
         if (!isPaused) {
             aligner?.resetStream()
-            startTime = System.currentTimeMillis()
+            totalSpeakingTimeMs = 0
+            lastSpeechStartTime = 0
+            firstWordTimestamp = 0
+            lastWordTimestamp = 0
         }
 
         started = true
@@ -120,6 +129,12 @@ class ReadingSessionController @JvmOverloads constructor(
 
     fun stop() {
         if (!started) return
+
+        if (lastSpeechStartTime > 0) {
+            totalSpeakingTimeMs += System.currentTimeMillis() - lastSpeechStartTime
+            lastSpeechStartTime = 0
+        }
+
         started = false
         isPaused = true
         speechEngine.stopListening()
@@ -149,7 +164,14 @@ class ReadingSessionController @JvmOverloads constructor(
             _state.update {
                 it.copy(progress = newProgress, currentWordIndex = newProgress.lastMatchedGlobalIndex + 1)
             }
+
+            // При пропуске слова тоже обновляем временные метки
+            updateWordTimestamps(newProgress.totalMatchedWords)
         }
+    }
+
+    fun setTongueTwisterMode(enabled: Boolean) {
+        isTongueTwisterMode = enabled
     }
 
     private fun processRecognizedText(text: String) {
@@ -162,6 +184,8 @@ class ReadingSessionController @JvmOverloads constructor(
             val score = computeScore(progress, totalTokens)
 
             withContext(Dispatchers.Main) {
+                val previousMatched = _state.value.progress?.totalMatchedWords ?: 0
+
                 _state.update {
                     it.copy(
                         progress = progress,
@@ -171,7 +195,35 @@ class ReadingSessionController @JvmOverloads constructor(
                         isListening = true
                     )
                 }
+
+                // Если появились новые слова - обновляем временные метки
+                if (progress.totalMatchedWords > previousMatched) {
+                    for (i in previousMatched until progress.totalMatchedWords) {
+                        onWordMatched(i)
+                    }
+                }
             }
+        }
+    }
+
+    // 🔥 НОВЫЙ МЕТОД - вызывается при сопоставлении нового слова
+    fun onWordMatched(wordIndex: Int) {
+        if (started && !isPaused) {
+            val now = System.currentTimeMillis()
+            if (firstWordTimestamp == 0L) {
+                firstWordTimestamp = now
+            }
+            lastWordTimestamp = now
+        }
+    }
+
+    private fun updateWordTimestamps(matchedCount: Int) {
+        val now = System.currentTimeMillis()
+        if (firstWordTimestamp == 0L && matchedCount > 0) {
+            firstWordTimestamp = now
+        }
+        if (matchedCount > 0) {
+            lastWordTimestamp = now
         }
     }
 
@@ -179,9 +231,23 @@ class ReadingSessionController @JvmOverloads constructor(
         val matchedCount = progress.totalMatchedWords
         val coveragePercent = if (totalTokens > 0) (matchedCount * 100 / totalTokens) else 0
 
-        val elapsedTime = System.currentTimeMillis() - startTime
-        val minutes = (elapsedTime / 60000.0).coerceAtLeast(0.1)
-        val wpm = if (matchedCount >= 5) (matchedCount / minutes).toInt() else 0
+        var wpm = 0
+
+        if (matchedCount >= 2 && firstWordTimestamp > 0 && lastWordTimestamp > firstWordTimestamp) {
+            val readingDurationMs = lastWordTimestamp - firstWordTimestamp
+            val readingDurationMinutes = readingDurationMs / 60000.0
+            wpm = if (readingDurationMinutes > 0) {
+                (matchedCount / readingDurationMinutes).toInt()
+            } else {
+                matchedCount * 60
+            }
+        } else if (matchedCount == 1 && firstWordTimestamp > 0) {
+            wpm = 10
+        }
+
+        if (wpm > 0) {
+            wpm = wpm.coerceIn(10, 300)
+        }
 
         return ReadingScore(
             coveragePercent = coveragePercent,
@@ -191,5 +257,18 @@ class ReadingSessionController @JvmOverloads constructor(
             readingScore = coveragePercent,
             wpm = wpm
         )
+    }
+
+    fun onSpeechStarted() {
+        if (started && !isPaused && lastSpeechStartTime == 0L) {
+            lastSpeechStartTime = System.currentTimeMillis()
+        }
+    }
+
+    fun onSpeechEnded() {
+        if (started && !isPaused && lastSpeechStartTime > 0) {
+            totalSpeakingTimeMs += System.currentTimeMillis() - lastSpeechStartTime
+            lastSpeechStartTime = 0
+        }
     }
 }

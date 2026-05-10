@@ -4,10 +4,11 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -32,8 +33,14 @@ class AcademyFragment : Fragment() {
     private var _binding: ActivityAcademyBinding? = null
     private val binding get() = _binding!!
 
+    private var cachedTongueTwisters: List<TongueTwister>? = null
     private var selectedDifficulty: Int? = null
-    private var currentSort: Int = 0 // 0: default, 1: A-Z, 2: Z-A, 3: Diff Asc, 4: Diff Desc
+    private var currentSort: Int = 0
+    private var isLoading = false
+
+    private val collator = Collator.getInstance(Locale("ru")).apply {
+        strength = Collator.PRIMARY
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -47,20 +54,64 @@ class AcademyFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.btnBack.visibility = View.GONE
-
         setupFilters()
         setupSort()
-        loadData()
+
+        if (cachedTongueTwisters == null && !isLoading) {
+            showLoading()
+            loadData()
+        } else if (cachedTongueTwisters != null) {
+            applyFilterAndSort()
+        }
+
         observeTheme()
     }
 
+    // 🔥 ПОКАЗЫВАЕМ ПРОГРЕСС-БАР
+    private fun showLoading() {
+        binding.progressBar.visibility = View.VISIBLE
+        binding.containerTongueTwisters.visibility = View.GONE
+    }
+
+    // 🔥 СКРЫВАЕМ ПРОГРЕСС-БАР И ПОКАЗЫВАЕМ СПИСОК
+    private fun hideLoading() {
+        binding.progressBar.visibility = View.GONE
+        binding.containerTongueTwisters.visibility = View.VISIBLE
+    }
+
     private fun setupFilters() {
+        updateFilterChips()
+
         binding.chipAll.setOnClickListener { selectDifficulty(null) }
         binding.chipEasy.setOnClickListener { selectDifficulty(1) }
         binding.chipMedium.setOnClickListener { selectDifficulty(2) }
         binding.chipHard.setOnClickListener { selectDifficulty(3) }
+    }
 
-        updateChipsUi()
+    private fun updateFilterChips() {
+        binding.chipAll.setCompoundDrawablesRelative(null, null, null, null)
+        binding.chipEasy.setCompoundDrawablesRelative(null, null, null, null)
+        binding.chipMedium.setCompoundDrawablesRelative(null, null, null, null)
+        binding.chipHard.setCompoundDrawablesRelative(null, null, null, null)
+
+        binding.chipAll.text = "Все"
+        binding.chipEasy.text = "⭐ Лёгкие"
+        binding.chipMedium.text = "⭐⭐ Средние"
+        binding.chipHard.text = "⭐⭐⭐ Сложные"
+
+        updateChipsTextColor()
+    }
+
+    private fun updateChipsTextColor() {
+        val easyColor = Color.parseColor("#4CAF50")
+        val mediumColor = Color.parseColor("#FFC107")
+        val hardColor = Color.parseColor("#F44336")
+        val defaultColor = Color.parseColor("#666666")
+
+        binding.chipEasy.setTextColor(easyColor)
+        binding.chipMedium.setTextColor(mediumColor)
+        binding.chipHard.setTextColor(hardColor)
+        binding.chipAll.setTextColor(defaultColor)
     }
 
     private fun setupSort() {
@@ -69,9 +120,6 @@ class AcademyFragment : Fragment() {
         }
     }
 
-    /**
-     * Показывает диалог выбора сортировки посередине экрана
-     */
     private fun showSortDialog() {
         val sortItems = arrayOf(
             "По умолчанию",
@@ -84,15 +132,8 @@ class AcademyFragment : Fragment() {
         AlertDialog.Builder(requireContext())
             .setTitle("Выберите сортировку")
             .setItems(sortItems) { _, which ->
-                when (which) {
-                    0 -> currentSort = 0
-                    1 -> currentSort = 1
-                    2 -> currentSort = 2
-                    3 -> currentSort = 3
-                    4 -> currentSort = 4
-                }
-                Log.d("AcademyFragment", "Sort changed to: $currentSort")
-                loadData()
+                currentSort = which
+                applyFilterAndSort()
             }
             .setNegativeButton("Отмена", null)
             .show()
@@ -100,11 +141,11 @@ class AcademyFragment : Fragment() {
 
     private fun selectDifficulty(difficulty: Int?) {
         selectedDifficulty = difficulty
-        updateChipsUi()
-        loadData()
+        updateChipsBackground()
+        applyFilterAndSort()
     }
 
-    private fun updateChipsUi() {
+    private fun updateChipsBackground() {
         val activeBg = R.drawable.bg_chip_filter_active
         val inactiveBg = R.drawable.bg_chip_filter
 
@@ -148,64 +189,65 @@ class AcademyFragment : Fragment() {
 
         binding.tvFilterStatus.setTextColor(secondaryColor)
 
-        val cardColor = if (isDark) Color.parseColor("#CC1E1E1E") else Color.parseColor("#CCFFFFFF")
-
         for (i in 0 until binding.containerTongueTwisters.childCount) {
             val itemView = binding.containerTongueTwisters.getChildAt(i)
-            updateItemTheme(itemView, isDark, primaryColor, secondaryColor, cardColor)
+            updateItemTheme(itemView, isDark, primaryColor, secondaryColor)
         }
     }
 
-    private fun updateItemTheme(view: View, isDark: Boolean, primary: Int, secondary: Int, cardColor: Int) {
+    private fun updateItemTheme(view: View, isDark: Boolean, primary: Int, secondary: Int) {
         val tvTitle = view.findViewById<TextView>(R.id.tvTitle)
         val tvContent = view.findViewById<TextView>(R.id.tvContent)
         val tvSounds = view.findViewById<TextView>(R.id.tvSounds)
-        val card = view as? MaterialCardView
 
         tvTitle?.setTextColor(primary)
         tvContent?.setTextColor(secondary)
         tvSounds?.setTextColor(secondary)
-        card?.setCardBackgroundColor(cardColor)
-        card?.strokeColor = if (isDark) Color.TRANSPARENT else ContextCompat.getColor(requireContext(), R.color.stroke_soft)
     }
 
     private fun loadData() {
-        updateStatusText()
-        val db = AppDatabase.getInstance(requireContext())
-        viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(Dispatchers.IO) {
-                val rawList = db.tongueTwisterDao().getAllTongueTwisters()
+        if (isLoading) return
+        isLoading = true
 
-                // Фильтрация
-                var filtered = if (selectedDifficulty == null) {
-                    rawList
-                } else {
-                    rawList.filter { it.difficulty == selectedDifficulty }
-                }
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            cachedTongueTwisters = AppDatabase.getInstance(requireContext())
+                .tongueTwisterDao()
+                .getAllTongueTwisters()
 
-                // Сортировка в коде (надежно для кириллицы)
-                if (currentSort != 0) {
-                    val collator = Collator.getInstance(Locale("ru"))
-                    collator.strength = Collator.PRIMARY
-
-                    filtered = when(currentSort) {
-                        1 -> filtered.sortedWith { o1, o2 -> collator.compare(o1.title, o2.title) }
-                        2 -> filtered.sortedWith { o1, o2 -> collator.compare(o2.title, o1.title) }
-                        3 -> filtered.sortedWith { o1, o2 ->
-                            val d = o1.difficulty.compareTo(o2.difficulty)
-                            if (d != 0) d else collator.compare(o1.title, o2.title)
-                        }
-                        4 -> filtered.sortedWith { o1, o2 ->
-                            val d = o2.difficulty.compareTo(o1.difficulty)
-                            if (d != 0) d else collator.compare(o1.title, o2.title)
-                        }
-                        else -> filtered
-                    }
-                }
-                filtered
+            withContext(Dispatchers.Main) {
+                isLoading = false
+                hideLoading()
+                applyFilterAndSort()
             }
-            renderTongueTwisters(list)
         }
+    }
+
+    private fun applyFilterAndSort() {
+        val rawList = cachedTongueTwisters ?: return
+
+        updateStatusText()
+
+        var filtered = if (selectedDifficulty == null) {
+            rawList
+        } else {
+            rawList.filter { it.difficulty == selectedDifficulty }
+        }
+
+        filtered = when (currentSort) {
+            1 -> filtered.sortedWith { o1, o2 -> collator.compare(o1.title, o2.title) }
+            2 -> filtered.sortedWith { o1, o2 -> collator.compare(o2.title, o1.title) }
+            3 -> filtered.sortedWith { o1, o2 ->
+                val d = o1.difficulty.compareTo(o2.difficulty)
+                if (d != 0) d else collator.compare(o1.title, o2.title)
+            }
+            4 -> filtered.sortedWith { o1, o2 ->
+                val d = o2.difficulty.compareTo(o1.difficulty)
+                if (d != 0) d else collator.compare(o1.title, o2.title)
+            }
+            else -> filtered
+        }
+
+        renderTongueTwisters(filtered)
     }
 
     private fun renderTongueTwisters(list: List<TongueTwister>) {
@@ -226,7 +268,6 @@ class AcademyFragment : Fragment() {
         val theme = ThemeManager.currentTheme.value
         val primaryColor = ThemeHelper.getPrimaryTextColor(binding.root, theme.isDark)
         val secondaryColor = ThemeHelper.getSecondaryTextColor(binding.root, theme.isDark)
-        val cardColor = if (theme.isDark) Color.parseColor("#CC1E1E1E") else Color.parseColor("#CCFFFFFF")
 
         for (item in list) {
             val itemView = inflater.inflate(R.layout.item_tongue_twister, binding.containerTongueTwisters, false)
@@ -234,13 +275,45 @@ class AcademyFragment : Fragment() {
             itemView.findViewById<TextView>(R.id.tvContent).text = item.content
             itemView.findViewById<TextView>(R.id.tvSounds).text = "Звуки: ${item.sounds ?: ""}"
 
-            updateItemTheme(itemView, theme.isDark, primaryColor, secondaryColor, cardColor)
+            updateItemTheme(itemView, theme.isDark, primaryColor, secondaryColor)
 
-            val tvDiff = itemView.findViewById<TextView>(R.id.tvDifficulty)
-            when(item.difficulty) {
-                1 -> { tvDiff.text = "Легко"; tvDiff.setBackgroundResource(R.drawable.bg_chip_easy) }
-                2 -> { tvDiff.text = "Средне"; tvDiff.setBackgroundResource(R.drawable.bg_chip_medium) }
-                3 -> { tvDiff.text = "Сложно"; tvDiff.setBackgroundResource(R.drawable.bg_chip_hard) }
+            val card = itemView as? MaterialCardView
+            val strokeColor = when(item.difficulty) {
+                1 -> Color.parseColor("#4CAF50")
+                2 -> Color.parseColor("#FFC107")
+                3 -> Color.parseColor("#F44336")
+                else -> Color.parseColor("#CCCCCC")
+            }
+            card?.strokeColor = strokeColor
+            card?.strokeWidth = 4
+
+            val difficultyContainer = itemView.findViewById<LinearLayout>(R.id.difficultyContainer)
+            difficultyContainer.removeAllViews()
+
+            val iconCount = when(item.difficulty) {
+                1 -> 1
+                2 -> 2
+                3 -> 3
+                else -> 1
+            }
+
+            val iconColor = when(item.difficulty) {
+                1 -> Color.parseColor("#4CAF50")
+                2 -> Color.parseColor("#FFC107")
+                3 -> Color.parseColor("#F44336")
+                else -> Color.parseColor("#4CAF50")
+            }
+
+            for (i in 0 until iconCount) {
+                val icon = ImageView(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(48, 48).apply {
+                        marginEnd = 6
+                    }
+                    setImageResource(android.R.drawable.star_on)
+                    setColorFilter(iconColor)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }
+                difficultyContainer.addView(icon)
             }
 
             itemView.setOnClickListener {

@@ -1,19 +1,23 @@
 package com.example.speedread2.activities
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.media.MediaPlayer
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.speedread2.R
 import com.example.speedread2.database.AppDatabase
 import com.example.speedread2.database.entities.UserAchievement
 import com.example.speedread2.databinding.ActivityReadingResultsBinding
 import com.example.speedread2.utils.RewardManager
-import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +35,7 @@ class ReadingResultsActivity : AppCompatActivity() {
     private var xpGained: Int = 0
     private var hasQuestions: Boolean = false
     private var isTongueTwister: Boolean = false
+    private var sourceCategory: String = "Стихи"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +51,7 @@ class ReadingResultsActivity : AppCompatActivity() {
         rewardCoins = intent.getIntExtra("rewardCoins", 0)
         xpGained = intent.getIntExtra("xpGained", 0)
         isTongueTwister = intent.getBooleanExtra("isTongueTwister", false)
+        sourceCategory = intent.getStringExtra("sourceCategory") ?: "Стихи"
 
         setupResults()
         processRewards()
@@ -56,7 +62,13 @@ class ReadingResultsActivity : AppCompatActivity() {
                 val intent = Intent(this, TestActivity::class.java).apply {
                     putExtra("textId", textId)
                     putExtra("literatureId", literatureId)
+                    putExtra("sourceCategory", sourceCategory)
                 }
+                startActivity(intent)
+            } else if (isTongueTwister) {
+                val intent = Intent(this, MainActivity::class.java)
+                intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+                intent.putExtra("navigate_to_academy", true)
                 startActivity(intent)
             } else {
                 val intent = Intent(this, MainActivity::class.java)
@@ -68,16 +80,23 @@ class ReadingResultsActivity : AppCompatActivity() {
     }
 
     private fun setupResults() {
-        binding.tvSpeedResult.text = "$readingSpeed слов/мин"
         binding.tvCoinsResult.text = "+$rewardCoins"
-        binding.tvXpGained.text = "+$xpGained XP"
-        binding.coinsContainer.visibility = android.view.View.GONE
+        binding.tvXpGained.text = "+$xpGained"
+
+        if (isTongueTwister) {
+            binding.speedCard.visibility = View.GONE
+        } else {
+            binding.speedCard.visibility = View.VISIBLE
+            binding.tvSpeedResult.text = "$readingSpeed слов/мин"
+        }
+
+        binding.coinsContainer.visibility = View.GONE
     }
 
     private fun checkQuestions() {
         if (isTongueTwister) {
             hasQuestions = false
-            binding.btnFinishResults.text = "ВЕРНУТЬСЯ В МЕНЮ"
+            binding.btnFinishResults.text = "В АКАДЕМИЮ"
             return
         }
 
@@ -98,6 +117,80 @@ class ReadingResultsActivity : AppCompatActivity() {
         }
     }
 
+    // 🎉 ПРАЗДНИЧНАЯ АНИМАЦИЯ (текст по центру + звук)
+    private fun showAchievementCelebration(emoji: String, title: String, message: String, rewardCoins: Int) {
+        // Создаём контейнер
+        val container = FrameLayout(this)
+        container.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+
+        // Инфлейтим разметку
+        val celebrationView = LayoutInflater.from(this).inflate(R.layout.achievement_celebration, container, false)
+        val tvEmoji = celebrationView.findViewById<TextView>(R.id.tvEmoji)
+        val tvTitle = celebrationView.findViewById<TextView>(R.id.tvTitle)
+        val tvMessage = celebrationView.findViewById<TextView>(R.id.tvMessage)
+        val tvReward = celebrationView.findViewById<TextView>(R.id.tvReward)
+
+        tvEmoji.text = emoji
+        tvTitle.text = title
+        tvMessage.text = message
+        tvReward.text = "+$rewardCoins монет"
+
+        container.addView(celebrationView)
+
+        // Добавляем на экран
+        try {
+            (window.decorView as ViewGroup).addView(container)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return
+        }
+
+        // Звук монет
+        try {
+            val mediaPlayer = MediaPlayer.create(this, R.raw.coin_sound)
+            mediaPlayer?.start()
+            mediaPlayer?.setOnCompletionListener { it.release() }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        // Анимация появления центрального окна
+        celebrationView.alpha = 0f
+        celebrationView.scaleX = 0.5f
+        celebrationView.scaleY = 0.5f
+
+        celebrationView.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(300)
+            .start()
+
+        // Удаляем через 4 секунды
+        Handler(Looper.getMainLooper()).postDelayed({
+            try {
+                celebrationView.animate()
+                    .alpha(0f)
+                    .scaleX(0.5f)
+                    .scaleY(0.5f)
+                    .setDuration(300)
+                    .withEndAction {
+                        try {
+                            (container.parent as? ViewGroup)?.removeView(container)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    }
+                    .start()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }, 4250)
+    }
+
     private fun processRewards() {
         val prefs = getSharedPreferences("UserPrefs", Context.MODE_PRIVATE)
         val currentUserId = prefs.getInt("currentUserId", -1)
@@ -105,130 +198,82 @@ class ReadingResultsActivity : AppCompatActivity() {
         if (currentUserId == -1) return
 
         lifecycleScope.launch {
-            // Начисляем монеты
             rewardManager.grantCoins(currentUserId, rewardCoins)
-
-            // Начисляем опыт
             val (_, leveledUp) = rewardManager.grantExperience(currentUserId, xpGained)
 
-            // Обновляем статистику
             withContext(Dispatchers.IO) {
                 database.userStatsDao().incrementTextsRead(currentUserId)
-                database.userStatsDao().updateReadingSpeed(currentUserId, readingSpeed)
-            }
 
-            // Проверка достижений
-            val stats = withContext(Dispatchers.IO) {
-                database.userStatsDao().getUserStats(currentUserId)
-            }
-
-            // Достижение "Книжный червь" (30 текстов)
-            val bookwormAchievement = withContext(Dispatchers.IO) {
-                database.achievementDao().getAchievementByKey("bookworm")
-            }
-
-            if (bookwormAchievement != null && stats != null) {
-                val alreadyUnlocked = withContext(Dispatchers.IO) {
-                    database.achievementDao().isAchievementUnlocked(currentUserId, bookwormAchievement.id)
-                }
-
-                if (stats.totalTextsRead >= 30 && !alreadyUnlocked) {
-                    withContext(Dispatchers.IO) {
-                        val user = database.userDao().getUserById(currentUserId)
-                        user?.let {
-                            database.userDao().updateCoins(currentUserId, it.coins + bookwormAchievement.rewardCoins)
-                        }
-                        database.achievementDao().insertUserAchievement(
-                            UserAchievement(currentUserId, bookwormAchievement.id, System.currentTimeMillis())
-                        )
-                    }
-                    withContext(Dispatchers.Main) {
-                        showAchievementDialog(bookwormAchievement)
+                if (!isTongueTwister && readingSpeed > 0) {
+                    val currentStats = database.userStatsDao().getUserStats(currentUserId)
+                    val currentBestSpeed = currentStats?.readingSpeed ?: 0
+                    if (readingSpeed > currentBestSpeed) {
+                        database.userStatsDao().updateReadingSpeed(currentUserId, readingSpeed)
                     }
                 }
             }
 
-            // Достижение "Скорость" (110 слов/мин)
-            val speedAchievement = withContext(Dispatchers.IO) {
-                database.achievementDao().getAchievementByKey("speed_demon")
-            }
-
-            if (speedAchievement != null && stats != null) {
-                val alreadyUnlocked = withContext(Dispatchers.IO) {
-                    database.achievementDao().isAchievementUnlocked(currentUserId, speedAchievement.id)
-                }
-
-                if (readingSpeed >= 110 && !alreadyUnlocked) {
-                    withContext(Dispatchers.IO) {
-                        val user = database.userDao().getUserById(currentUserId)
-                        user?.let {
-                            database.userDao().updateCoins(currentUserId, it.coins + speedAchievement.rewardCoins)
-                        }
-                        database.achievementDao().insertUserAchievement(
-                            UserAchievement(currentUserId, speedAchievement.id, System.currentTimeMillis())
-                        )
-                    }
-                    withContext(Dispatchers.Main) {
-                        showAchievementDialog(speedAchievement)
-                    }
-                }
-            }
-
-            // Достижения за уровень
             val updatedUser = withContext(Dispatchers.IO) {
                 database.userDao().getUserById(currentUserId)
             }
 
+            // 🎉 ПРОВЕРКА ДОСТИЖЕНИЙ ПО УРОВНЯМ (2, 5, 10)
             if (leveledUp && updatedUser != null) {
-                val newlyUnlocked = withContext(Dispatchers.IO) {
-                    database.achievementDao().getNewlyUnlockedAchievements(currentUserId, updatedUser.level)
-                }
-
-                newlyUnlocked.forEach { achievement ->
-                    if (achievement.iconKey == "bookworm" ||
-                        achievement.iconKey == "speed_demon" ||
-                        achievement.iconKey == "attentive") {
-                        return@forEach
-                    }
-
-                    val alreadyUnlocked = withContext(Dispatchers.IO) {
-                        database.achievementDao().isAchievementUnlocked(currentUserId, achievement.id)
-                    }
-
-                    if (!alreadyUnlocked) {
-                        withContext(Dispatchers.IO) {
-                            val user = database.userDao().getUserById(currentUserId)
-                            user?.let {
-                                database.userDao().updateCoins(currentUserId, it.coins + achievement.rewardCoins)
+                when (updatedUser.level) {
+                    2 -> {
+                        val achievement = withContext(Dispatchers.IO) {
+                            database.achievementDao().getAchievementByKey("novice")
+                        }
+                        if (achievement != null && !database.achievementDao().isAchievementUnlocked(currentUserId, achievement.id)) {
+                            withContext(Dispatchers.IO) {
+                                database.userDao().updateCoins(currentUserId, (updatedUser.coins + achievement.rewardCoins))
+                                database.achievementDao().insertUserAchievement(
+                                    UserAchievement(currentUserId, achievement.id, System.currentTimeMillis())
+                                )
                             }
-                            database.achievementDao().insertUserAchievement(
-                                UserAchievement(currentUserId, achievement.id, System.currentTimeMillis())
-                            )
+                            withContext(Dispatchers.Main) {
+                                showAchievementCelebration("⭐", "Ура! Достижение!", "Вы достигли 2 уровня!", achievement.rewardCoins)
+                            }
                         }
-                        withContext(Dispatchers.Main) {
-                            showAchievementDialog(achievement)
+                    }
+                    5 -> {
+                        val achievement = withContext(Dispatchers.IO) {
+                            database.achievementDao().getAchievementByKey("curious")
+                        }
+                        if (achievement != null && !database.achievementDao().isAchievementUnlocked(currentUserId, achievement.id)) {
+                            withContext(Dispatchers.IO) {
+                                database.userDao().updateCoins(currentUserId, (updatedUser.coins + achievement.rewardCoins))
+                                database.achievementDao().insertUserAchievement(
+                                    UserAchievement(currentUserId, achievement.id, System.currentTimeMillis())
+                                )
+                            }
+                            withContext(Dispatchers.Main) {
+                                showAchievementCelebration("🔍", "Ура! Достижение!", "Вы достигли 5 уровня!", achievement.rewardCoins)
+                            }
+                        }
+                    }
+                    10 -> {
+                        val achievement = withContext(Dispatchers.IO) {
+                            database.achievementDao().getAchievementByKey("master")
+                        }
+                        if (achievement != null && !database.achievementDao().isAchievementUnlocked(currentUserId, achievement.id)) {
+                            withContext(Dispatchers.IO) {
+                                database.userDao().updateCoins(currentUserId, (updatedUser.coins + achievement.rewardCoins))
+                                database.achievementDao().insertUserAchievement(
+                                    UserAchievement(currentUserId, achievement.id, System.currentTimeMillis())
+                                )
+                            }
+                            withContext(Dispatchers.Main) {
+                                showAchievementCelebration("🏆", "Ура! Достижение!", "Вы достигли 10 уровня!", achievement.rewardCoins)
+                            }
                         }
                     }
                 }
-            }
-
-            if (leveledUp) {
-                val message = "УРОВЕНЬ ПОВЫШЕН! +${RewardManager.LEVEL_UP_COIN_BONUS} монет!"
-                val snackbar = Snackbar.make(binding.root, message, Snackbar.LENGTH_INDEFINITE)
-                    .setAction("ОТЛИЧНО") { }
-                    .setBackgroundTint(ContextCompat.getColor(this@ReadingResultsActivity, R.color.accent_purple))
-                    .setActionTextColor(ContextCompat.getColor(this@ReadingResultsActivity, R.color.coin_gold))
-                snackbar.show()
             }
         }
     }
 
-    private fun showAchievementDialog(achievement: com.example.speedread2.database.entities.Achievement) {
-        AlertDialog.Builder(this)
-            .setTitle("🏆 НОВОЕ ДОСТИЖЕНИЕ!")
-            .setMessage("${achievement.title}\n${achievement.description}\n\n+${achievement.rewardCoins} монет!")
-            .setPositiveButton("Отлично!") { _, _ -> }
-            .create()
-            .show()
+    override fun onDestroy() {
+        super.onDestroy()
     }
 }

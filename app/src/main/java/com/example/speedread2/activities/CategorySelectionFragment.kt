@@ -12,9 +12,11 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.speedread2.R
 import com.example.speedread2.database.AppDatabase
 import com.example.speedread2.database.entities.Category
 import com.example.speedread2.database.entities.User
+import com.example.speedread2.databinding.DialogUnlockCategoryBinding
 import com.example.speedread2.databinding.FragmentCategorySelectionBinding
 import com.example.speedread2.ui.theme.ThemeManager
 import com.example.speedread2.utils.ThemeHelper
@@ -27,6 +29,7 @@ class CategorySelectionFragment : Fragment() {
     private var _binding: FragmentCategorySelectionBinding? = null
     private val binding get() = _binding!!
     private lateinit var db: AppDatabase
+    private var currentUser: User? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -40,10 +43,6 @@ class CategorySelectionFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        binding.btnBack.setOnClickListener {
-            parentFragmentManager.popBackStack()
-        }
 
         observeTheme()
         refreshCategories()
@@ -63,17 +62,18 @@ class CategorySelectionFragment : Fragment() {
         lifecycleScope.launch {
             val userId = requireContext().getSharedPreferences("UserPrefs", Context.MODE_PRIVATE)
                 .getInt("currentUserId", -1)
-            
-            val user = withContext(Dispatchers.IO) { db.userDao().getUserById(userId) }
+
+            currentUser = withContext(Dispatchers.IO) { db.userDao().getUserById(userId) }
             val categories = withContext(Dispatchers.IO) { db.categoryDao().allCategories }
 
+            val user = currentUser
             if (user != null) {
                 setupCategoryCard("Стихи", categories, user, binding.cardPoems) {
                     startActivity(Intent(requireContext(), PoemsActivity::class.java))
                 }
-                
-                setupCategoryCard("Басни", categories, user, binding.cardFables) {
-                    startActivity(Intent(requireContext(), FablesActivity::class.java))
+
+                setupCategoryCard("Стихи: больше слов", categories, user, binding.cardLongPoems) {
+                    startActivity(Intent(requireContext(), LongPoemsActivity::class.java))
                 }
 
                 setupCategoryCard("Рассказы", categories, user, binding.cardStories) {
@@ -91,36 +91,14 @@ class CategorySelectionFragment : Fragment() {
         onOpen: () -> Unit
     ) {
         val category = categories.find { it.name == name } ?: return
-        
+
         val isLevelMet = user.level >= category.requiredLevel
         val isUnlocked = category.isPurchased || isLevelMet || category.requiredLevel <= 1
 
-        val lockView = when (name) {
-            "Басни" -> binding.lockFables
-            "Рассказы" -> binding.lockStories
-            else -> null
-        }
-        val infoView = when (name) {
-            "Басни" -> binding.tvFablesLockInfo
-            "Рассказы" -> binding.tvStoriesLockInfo
-            else -> null
-        }
-        val chevron = when (name) {
-            "Басни" -> binding.ivChevron3
-            "Рассказы" -> binding.ivChevron2
-            else -> binding.ivChevron1
-        }
-
+        // 🔥 УПРОЩАЕМ: убираем lockView, infoView, chevron — используем только альфу и клик
         if (isUnlocked) {
-            lockView?.visibility = View.GONE
-            infoView?.visibility = View.GONE
-            chevron.visibility = View.VISIBLE
             card.alpha = 1.0f
         } else {
-            lockView?.visibility = View.VISIBLE
-            infoView?.visibility = View.VISIBLE
-            infoView?.text = "Нужен ${category.requiredLevel} ур. или ${category.unlockPrice} монет"
-            chevron.visibility = View.GONE
             card.alpha = 0.7f
         }
 
@@ -128,46 +106,77 @@ class CategorySelectionFragment : Fragment() {
             if (isUnlocked) {
                 onOpen()
             } else {
-                showUnlockDialog(user, category)
+                showUnlockDialog(category)
             }
         }
     }
 
-    private fun showUnlockDialog(user: User, category: Category) {
-        val builder = AlertDialog.Builder(requireContext())
-        builder.setTitle("Открыть раздел \"${category.name}\"?")
-        
-        val message = "Этот раздел открывается бесплатно на ${category.requiredLevel} уровне.\n" +
-                "У тебя сейчас ${user.level} уровень.\n\n" +
-                "Или можно купить доступ за ${category.unlockPrice} монет.\n" +
-                "Твой баланс: ${user.coins} монет."
-        
-        builder.setMessage(message)
+    private fun showUnlockDialog(category: Category) {
+        lifecycleScope.launch {
+            val userId = requireContext().getSharedPreferences("UserPrefs", Context.MODE_PRIVATE)
+                .getInt("currentUserId", -1)
 
-        if (user.coins >= category.unlockPrice) {
-            builder.setPositiveButton("Купить за ${category.unlockPrice}") { _, _ ->
-                unlockCategory(user, category)
+            val currentUser = withContext(Dispatchers.IO) {
+                db.userDao().getUserById(userId)
             }
-        } else {
-            builder.setPositiveButton("Недостаточно монет", null)
-        }
 
-        builder.setNegativeButton("Отмена", null)
-        builder.show()
+            if (currentUser == null) {
+                Toast.makeText(requireContext(), "Ошибка: пользователь не найден", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+
+            val dialogBinding = DialogUnlockCategoryBinding.inflate(LayoutInflater.from(requireContext()))
+
+            dialogBinding.dialogTitle.text = "Открыть раздел \"${category.name}\"?"
+            dialogBinding.tvLevelInfo.text = "🎯 Требуется уровень: ${category.requiredLevel} (у тебя ${currentUser.level})"
+            dialogBinding.tvCoinsInfo.text = "💰 Стоимость: ${category.unlockPrice} монет"
+            dialogBinding.tvUserBalance.text = "${currentUser.coins} монет"
+
+            val dialog = AlertDialog.Builder(requireContext())
+                .setView(dialogBinding.root)
+                .setCancelable(true)
+                .create()
+
+            dialogBinding.btnCancel.setOnClickListener {
+                dialog.dismiss()
+            }
+
+            dialogBinding.btnBuy.setOnClickListener {
+                dialog.dismiss()
+                if (currentUser.coins >= category.unlockPrice) {
+                    unlockCategory(currentUser, category)
+                } else {
+                    Toast.makeText(requireContext(), "❌ Не хватает монет!", Toast.LENGTH_LONG).show()
+                }
+            }
+
+            dialog.show()
+        }
     }
 
     private fun unlockCategory(user: User, category: Category) {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                // Списываем монеты
-                user.coins -= category.unlockPrice
-                db.userDao().updateUser(user)
-                
-                // Помечаем категорию как купленную
+                val userId = user.id
+                val freshUser = db.userDao().getUserById(userId)
+
+                if (freshUser == null || freshUser.coins < category.unlockPrice) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(requireContext(), "Недостаточно монет для покупки!", Toast.LENGTH_SHORT).show()
+                    }
+                    return@withContext
+                }
+
+                freshUser.coins -= category.unlockPrice
+                db.userDao().updateUser(freshUser)
+
                 category.isPurchased = true
                 db.categoryDao().updateCategory(category)
+
+                currentUser = freshUser
             }
-            Toast.makeText(requireContext(), "Раздел открыт!", Toast.LENGTH_SHORT).show()
+
+            Toast.makeText(requireContext(), "✅ Раздел открыт! Осталось монет: ${currentUser?.coins}", Toast.LENGTH_LONG).show()
             refreshCategories()
         }
     }

@@ -34,9 +34,6 @@
         <action
             android:id="@+id/action_nav_profile_to_shopFragment"
             app:destination="@id/shopFragment" />
-        <action
-            android:id="@+id/action_nav_profile_to_editProfileFragment"
-            app:destination="@id/editProfileFragment" />
     </fragment>
 
     <fragment
@@ -50,11 +47,5 @@
         android:name="com.example.speedread2.ui.shop.ShopFragment"
         android:label="Магазин"
         tools:layout="@layout/fragment_shop" />
-
-    <fragment
-        android:id="@+id/editProfileFragment"
-        android:name="com.example.speedread2.activities.EditProfileFragment"
-        android:label="Редактирование профиля"
-        tools:layout="@layout/fragment_edit_profile" />
 
 </navigation>

@@ -5,16 +5,15 @@
     android:id="@+id/cardView"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    app:cardCornerRadius="24dp"
-    app:cardElevation="2dp"
-    app:strokeWidth="0dp">
+    android:layout_margin="6dp"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="3dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="14dp">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/ivPreview"
@@ -29,28 +28,35 @@
             android:id="@+id/tvName"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textSize="15sp"
             android:textStyle="bold"
-            tools:text="Аватар Мудрая Сова" />
+            tools:text="Аватар" />
 
         <TextView
             android:id="@+id/tvDescription"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:alpha="0.7"
             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            tools:text="Символ мудрости и знаний" />
+            android:textSize="11sp"
+            tools:text="Описание" />
 
+        <!-- 🔥 КНОПКА — ТЕПЕРЬ НЕ ОБРЕЗАЕТСЯ -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAction"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
+            android:minHeight="48dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="12dp"
+            android:textSize="14sp"
             app:cornerRadius="16dp"
-            tools:text="Купить 150" />
+            tools:text="Купить 999" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

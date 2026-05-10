@@ -22,7 +22,7 @@ class RacesFragment : Fragment() {
 
     private var _binding: FragmentRacesBinding? = null
     private val binding get() = _binding!!
-    
+
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreateView(
@@ -36,10 +36,10 @@ class RacesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
+
         setupObservers()
         setupListeners()
-        
+
         val prefs = requireContext().getSharedPreferences("UserPrefs", Context.MODE_PRIVATE)
         val currentUserId = prefs.getInt("currentUserId", -1)
         viewModel.loadUserData(currentUserId)
@@ -66,11 +66,11 @@ class RacesFragment : Fragment() {
         val primaryColor = ThemeHelper.getPrimaryTextColor(binding.root, isDark)
         val secondaryColor = ThemeHelper.getSecondaryTextColor(binding.root, isDark)
 
-        binding.tvGreeting.setTextColor(primaryColor)
+//        binding.tvGreeting.setTextColor(primaryColor)
         binding.labelNextLevel.setTextColor(secondaryColor)
-        binding.tvMotivation.setTextColor(primaryColor)
         binding.tvPlaySubtext.setTextColor(secondaryColor)
-        
+//        binding.tvMotivation.setTextColor(primaryColor)
+
         val cardColor = if (isDark) "#CC1E1E1E" else "#CCFFFFFF"
         val parsedColor = android.graphics.Color.parseColor(cardColor)
         binding.cardProgress.setCardBackgroundColor(parsedColor)
@@ -79,21 +79,19 @@ class RacesFragment : Fragment() {
 
     private fun updateUI(state: com.example.speedread2.ui.models.MainUiState) {
         with(binding) {
-            tvGreeting.text = "Привет, ${state.username}!"
+            tvGreeting.text = "Привет,\n${state.username}!"
             tvUserLevelHeader.text = "Уровень ${state.level}"
             tvBalance.text = state.coins.toString()
             tvXpValues.text = state.xpText
             progressLevel.setProgress((state.xpProgress * 100).toInt(), true)
             tvMotivation.text = state.motivationText
-            
-            // ИСПРАВЛЕННАЯ ЛОГИКА АВАТАРА
+
             val avatarRes = getAvatarResource(state.avatarRes)
             ivUserAvatar.setImageResource(avatarRes)
             ivMainMascot.setImageResource(avatarRes)
         }
     }
 
-    // Тот же метод маппинга, что и в EditProfileFragment для консистентности
     private fun getAvatarResource(key: String?): Int {
         return when (key) {
             "devchonka_1" -> R.drawable.devchonka_1
@@ -108,14 +106,6 @@ class RacesFragment : Fragment() {
         binding.btnPlay.setOnClickListener {
             findNavController().navigate(R.id.action_nav_races_to_categorySelection)
         }
-        
-        binding.cardCoins.setOnClickListener {
-            findNavController().navigate(R.id.action_nav_races_to_shopFragment)
-        }
-
-        binding.ivUserAvatar.setOnClickListener {
-            // Переход в профиль, если нужно
-        }
     }
 
     override fun onDestroyView() {
@@ -123,3 +113,4 @@ class RacesFragment : Fragment() {
         _binding = null
     }
 }
+

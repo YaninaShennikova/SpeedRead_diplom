@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.example.speedread2.R;
+import com.example.speedread2.dao.AchievementDao;
 import com.example.speedread2.dao.CategoryDao;
 import com.example.speedread2.dao.QuestionDao;
 import com.example.speedread2.dao.ShopItemDao;
@@ -12,6 +13,7 @@ import com.example.speedread2.dao.TextDao;
 import com.example.speedread2.dao.TongueTwisterDao;
 import com.example.speedread2.dao.UserDao;
 import com.example.speedread2.dao.UserStatsDao;
+import com.example.speedread2.database.entities.Achievement;
 import com.example.speedread2.database.entities.Category;
 import com.example.speedread2.database.entities.Question;
 import com.example.speedread2.database.entities.ShopItem;
@@ -40,10 +42,34 @@ public class DatabaseInitializer {
 
         initializeDefaultUser(context, database.userDao(), database.userStatsDao());
         initializeCategories(database.categoryDao());
+        initializeAchievements(database.achievementDao());  // Только уровневые достижения
         List<Text> texts = initializeTexts(database.textDao(), database.categoryDao());
         initializeQuestions(database.questionDao(), texts);
         initializeTongueTwisters(context, database.tongueTwisterDao());
         initializeShopItems(database.shopItemDao());
+    }
+
+    // 🔥 ТОЛЬКО УРОВНЕВЫЕ ДОСТИЖЕНИЯ (3 штуки)
+    private static void initializeAchievements(AchievementDao achievementDao) {
+        try {
+            if (achievementDao.getAllAchievements().isEmpty()) {
+                List<Achievement> achievements = new ArrayList<>();
+
+                // 1. Новичок - 2 уровень
+                achievements.add(new Achievement("Новичок", "Достигните 2 уровня", 2, "novice", 50));
+                // 2. Любознательный - 5 уровень
+                achievements.add(new Achievement("Любознательный", "Достигните 5 уровня", 5, "curious", 100));
+                // 3. Мастер чтения - 10 уровень
+                achievements.add(new Achievement("Мастер чтения", "Достигните 10 уровня", 10, "master", 200));
+
+                for (Achievement a : achievements) {
+                    achievementDao.insertAchievement(a);
+                }
+                Log.d(TAG, "Level achievements initialized: " + achievements.size() + " achievements added");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error initializing achievements", e);
+        }
     }
 
     private static void initializeDefaultUser(Context context, UserDao userDao, UserStatsDao userStatsDao) {
@@ -91,9 +117,9 @@ public class DatabaseInitializer {
         try {
             if (categoryDao.getAllCategories().isEmpty()) {
                 List<Category> categories = new ArrayList<>();
-                categories.add(new Category("Стихи", "Коллекция стихотворений для тренировки чтения", android.R.drawable.ic_menu_edit, 1, 0));
-                categories.add(new Category("Басни", "Басни для отработки выразительности чтения", android.R.drawable.ic_menu_agenda, 3, 300));
-                categories.add(new Category("Рассказы", "Короткие рассказы для развития скорости чтения", android.R.drawable.ic_menu_view, 5, 500));
+                categories.add(new Category("Стихи", "Лёгкие стихи для начинающих", android.R.drawable.ic_menu_edit, 1, 0));
+                categories.add(new Category("Стихи: больше слов", "Более длинные стихи", android.R.drawable.ic_menu_agenda, 3, 300));
+                categories.add(new Category("Рассказы", "Поучительные рассказы", android.R.drawable.ic_menu_view, 5, 500));
 
                 categoryDao.insertCategories(categories);
             }
@@ -106,63 +132,60 @@ public class DatabaseInitializer {
         List<Text> texts = new ArrayList<>();
         try {
             List<Category> categories = categoryDao.getAllCategories();
-            int poemsCategoryId = 0, storiesCategoryId = 0, fablesCategoryId = 0;
+            int poemsCategoryId = 0, longPoemsCategoryId = 0, storiesCategoryId = 0;
 
             for (Category cat : categories) {
                 if ("Стихи".equals(cat.name)) poemsCategoryId = cat.id;
+                else if ("Стихи: больше слов".equals(cat.name)) longPoemsCategoryId = cat.id;
                 else if ("Рассказы".equals(cat.name)) storiesCategoryId = cat.id;
-                else if ("Басни".equals(cat.name)) fablesCategoryId = cat.id;
             }
 
             List<Text> existingTexts = textDao.getAllTexts();
 
-            // ===== ЛЕГКИЕ КОРОТКИЕ СТИХИ (УРОВЕНЬ 1) - ПРОСТЫЕ ДЛЯ РАСПОЗНАВАНИЯ =====
-
-            autoAddText(textDao, existingTexts, poemsCategoryId, "Мишка",
-                    "Уронили мишку на пол,\nОторвали мишке лапу.\nВсё равно его не брошу —\nПотому что он хороший.",
-                    "А. Барто", 1, 20, 10);
-
-            autoAddText(textDao, existingTexts, poemsCategoryId, "Зайка",
-                    "Зайку бросила хозяйка —\nПод дождём остался зайка.\nСо скамейки слезть не мог,\nВесь до ниточки промок.",
-                    "А. Барто", 1, 25, 10);
-
+            // Стихи (6 штук)
             autoAddText(textDao, existingTexts, poemsCategoryId, "Бычок",
                     "Идёт бычок, качается,\nВздыхает на ходу:\n«Ох, досточка кончается,\nСейчас я упаду!»",
                     "А. Барто", 1, 18, 10);
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Мишка",
+                    "Уронили мишку на пол,\nОторвали мишке лапу.\nВсё равно его не брошу —\nПотому что он хороший.",
+                    "А. Барто", 1, 20, 10);
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Зайка",
+                    "Зайку бросила хозяйка —\nПод дождём остался зайка.\nСо скамейки слезть не мог,\nВесь до ниточки промок.",
+                    "А. Барто", 1, 25, 10);
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Весна",
+                    "Побежали ручьи,\nЗажурчали ручьи,\nПрилетели грачи,\nЗакричали грачи.\n\nТает снежок,\nОжил лужок,\nДень прибывает,\nКогда это бывает?",
+                    "Народная", 1, 25, 12);
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Котёнок",
+                    "Котёнок маленький сидел\nИ шёрстку лапкой чистил.\nУвидел бантик, полетел,\nНашёл себе игрушку.\n\nСкакал, прыжок, ещё прыжок,\nУстал, прилёг на спинку.\nУснул, свернувшись в клубок,\nПрижав к себе косынку.",
+                    "Народная", 1, 30, 12);
+            autoAddText(textDao, existingTexts, poemsCategoryId, "Берёза",
+                    "Белая берёза\nПод моим окном\nПринакрылась снегом,\nТочно серебром.\n\nНа пушистых ветках\nСнежною каймой\nРаспустились кисти\nБелой бахромой.\n\nИ стоит берёза\nВ сонной тишине,\nИ горят снежинки\nВ золотом огне.",
+                    "С. Есенин", 1, 50, 15);
 
-            autoAddText(textDao, existingTexts, poemsCategoryId, "Слон",
-                    "Спать пора! Уснул бычок,\nЛёг в коробку на бочок.\nСонный мишка лёг в кровать,\nТолько слон не хочет спать.\nГоловой кивает слон,\nОн слонихе шлёт поклон.",
-                    "А. Барто", 1, 35, 12);
+            // Стихи: больше слов (4 штуки)
+            autoAddText(textDao, existingTexts, longPoemsCategoryId, "Белые стихи",
+                    "Белый снег пушистый\nВ воздухе кружится\nИ на землю тихо\nПадает, ложится.\n\nИ под утро снегом\nПоле забелело,\nТочно пеленою\nВсё его одело.\n\nТёмный лес что шапкой\nПринакрылся чудной\nИ заснул под нею\nКрепко, непробудно…",
+                    "И. Суриков", 3, 55, 30);
+            autoAddText(textDao, existingTexts, longPoemsCategoryId, "Зима",
+                    "Зима ещё хлопочет\nИ на весну ворчит.\nТа ей в глаза хохочет\nИ пуще лишь шумит.\n\nРазозлилась ведьма злая\nИ, снег пушистый захватя,\nКрасавицу дитя,\nК прекрасному дитяти прижимая,\nПустила, убежала.\n\nВесне и горя мало:\nУмылася в снегу,\nИ лишь румяней стала,\nНаперекор врагу.",
+                    "Ф. Тютчев", 3, 65, 30);
+            autoAddText(textDao, existingTexts, longPoemsCategoryId, "Черемуха",
+                    "Черемуха душистая\nС весною расцвела\nИ ветки золотистые,\nЧто кудри, завила.\n\nКругом роса медвяная\nСползает по коре,\nПод нею зелень пряная\nСияет в серебре.\n\nА рядом, у проталинки,\nВ траве, между корней,\nБежит, струится маленький\nСеребряный ручей.\n\nЧеремуха душистая,\nРазвесившись, стоит,\nА зелень золотистая\nНа солнышке горит.",
+                    "С. Есенин", 3, 75, 30);
+            autoAddText(textDao, existingTexts, longPoemsCategoryId, "Утро в горах",
+                    "Лазурью светлою\nНебо искрится.\nТихой, зарею\nЛес веселится.\n\nПтички щебечут,\nЦветики блещут.\nВ воздухе роса\nЗолотом трепещет.\n\nВон, вдали, туман\nПо полю клубится;\nЗвонкий барабан\nВ селе пробудится.\n\nСолнце взошло,\nДень наступает,\nПутника в далекий путь\nСпешно провожает.",
+                    "Народная", 3, 90, 30);
 
-            // ===== СТИХИ ПОСЛОЖНЕЕ (УРОВЕНЬ 2) =====
-
-            autoAddText(textDao, existingTexts, poemsCategoryId, "Мячик",
-                    "Наша Таня громко плачет:\nУронила в речку мячик.\nТише, Танечка, не плачь,\nНе утонет в речке мяч.",
-                    "А. Барто", 2, 25, 15);
-
-            autoAddText(textDao, existingTexts, poemsCategoryId, "Флажок",
-                    "Горит на солнышке\nФлажок,\nСловно я\nОгонь зажёг.",
-                    "А. Барто", 2, 15, 15);
-
-            // ===== КОРОТКИЕ РАССКАЗЫ (ЛЕГКИЕ) =====
-
-            autoAddText(textDao, existingTexts, storiesCategoryId, "Котёнок",
-                    "Был у нас котёнок Васька. Он был маленький и пушистый. Васька любил играть с клубком ниток. Клубок катился, а котёнок бегал за ним. Весь день он играл, а вечером ложился спать на мою подушку. Я очень люблю своего котёнка!",
-                    "Народная", 2, 60, 20);
-
-            autoAddText(textDao, existingTexts, storiesCategoryId, "Лиса и Волк",
-                    "Жили-были лиса и волк. Лиса была хитрая, а волк глупый. Однажды лиса сказала волку: «Иди на речку, опусти хвост в прорубь и лови рыбу». Волк так и сделал. Хвост примерз, и волк еле убежал. Вот так обманула лиса глупого волка.",
-                    "Народная", 2, 70, 20);
-
-            // ===== БАСНИ =====
-
-            autoAddText(textDao, existingTexts, fablesCategoryId, "Лебедь, Рак и Щука",
-                    "Когда в товарищах согласья нет,\nНа лад их дело не пойдет,\nИ выйдет из него не дело, только мука.\n\nОднажды Лебедь, Рак да Щука\nВезти с поклажей воз взялись,\nИ вместе трое все в него впряглись;\nИз кожи лезут вон, а возу всё нет ходу.\nДа Лебедь рвется в облака,\nРак пятится назад, а Щука тянет в воду.\nКто виноват из них, кто прав — судить не нам;\nДа только воз и ныне там.",
-                    "И.А. Крылов", 3, 150, 30);
-
-            autoAddText(textDao, existingTexts, fablesCategoryId, "Стрекоза и Муравей",
-                    "Попрыгунья Стрекоза\nЛето красное пропела;\nОглянуться не успела,\nКак зима катит в глаза.\nПомертвело чисто поле;\nНет уж дней тех светлых боле,\nКак под каждым ей листком\nБыл готов и стол и дом.\n\nВсё прошло: с зимой холодной\nНужда, голод настает;\nСтрекоза уж не поет,\nИ кому же в ум пойдет\nНа желудок петь голодный!\nЗлой тоской удручена,\nК Муравью ползет она:\n«Не оставь меня, кум милой!\nДай ты мне собраться с силой\nИ до вешних только дней\nПрокорми и обогрей!»\n\n«Кумушка, мне странно это:\nДа работала ль ты в лето?»\nГоворит ей Муравей.\n«До того ль, голубчик, было?\nВ мягких муравах у нас\nПесни, резвость всякий час,\nТак что голову вскружило».\n«А, так ты...» — «Я без души\nЛето целое всё пела».\n«Ты всё пела? Это дело:\nТак поди же, попляши!»",
-                    "И.А. Крылов", 3, 250, 35);
+            // Рассказы (3 штуки)
+            autoAddText(textDao, existingTexts, storiesCategoryId, "Правда всего дороже",
+                    "Мальчик играл и разбил нечаянно дорогую чашку. Никто не видал. Отец пришёл и спрашивает: «Кто разбил?» Мальчик задрожал и сказал: «Я». Отец сказал: «Спасибо, что правду сказал. Правда всего дороже. Ты разбил чашку, но я тебя не накажу. Я рад, что мой сын не солгал».\n\nЗа обедом отец налил всем чаю и сказал: «Эта чашка была старая. Новая лучше. Правда всегда дороже лжи. Помните: лучше разбить сто чашек, чем сказать одну неправду».",
+                    "Л.Н. Толстой", 5, 90, 45);
+            autoAddText(textDao, existingTexts, storiesCategoryId, "Два товарища",
+                    "Шли по лесу два товарища. Вдруг на них выскочил медведь. Один мальчик быстро залез на дерево и спрятался. А другой не успел убежать — упал на землю и притворился мёртвым.\n\nМедведь подошёл к нему, понюхал и отошёл. Когда медведь ушёл, мальчик слез с дерева и спрашивает: «Что тебе медведь на ухо шептал?»\n\nА тот отвечает: «Медведь сказал: плохие те товарищи, которые в беде бросают друзей».\n\nС тех пор мальчики больше никогда не ссорились и всегда помогали друг другу.",
+                    "Л.Н. Толстой", 5, 220, 48);
+            autoAddText(textDao, existingTexts, storiesCategoryId, "Старый дед и внучек",
+                    "Стал дед очень стар. Ноги у него не ходили, глаза не видели, уши не слышали, зубов не было. И когда он ел, у него текло назад изо рта. Сын и невестка перестали сажать его за стол, а давали ему обедать за печкой.\n\nСнесли они ему раз обедать в чашке. Он хотел передвинуть её, да уронил и разбил. Невестка стала бранить старика за то, что он всё у них в доме портит и чашки бьёт, и сказала, что теперь она ему будет давать обедать в лоханке. Старик только вздохнул и ничего не сказал.\n\nСидит раз муж с женой дома и видят – сынишка их на полу дощечками играет – что-то слаживает. Отец и спрашивает: «Что это ты делаешь, Миша?» А Миша и говорит: «Это я, батюшка, лоханку делаю. Когда вы с матушкой стары будете, чтобы вас из этой лоханки кормить».\n\nЗасмеялись муж с женой и заплакали. И с тех пор стали они сажать старика за стол и ухаживать за ним.",
+                    "Л.Н. Толстой", 5, 230, 50);
 
             return textDao.getAllTexts();
         } catch (Exception e) {
@@ -187,33 +210,47 @@ public class DatabaseInitializer {
 
                 List<Question> questionsToAdd = new ArrayList<>();
 
-                if (text.title.equals("Мишка")) {
+                if (text.title.equals("Бычок")) {
+                    questionsToAdd.add(new Question(text.id, "Что делает бычок?", "Качается", "Стоит", "Бежит", "Лежит"));
+                    questionsToAdd.add(new Question(text.id, "Чего боится бычок?", "Упасть", "Темноты", "Волка", "Воды"));
+                } else if (text.title.equals("Мишка")) {
                     questionsToAdd.add(new Question(text.id, "Что случилось с мишкой?", "Оторвали лапу", "Он упал", "Он убежал", "Он уснул"));
                     questionsToAdd.add(new Question(text.id, "Что решил автор?", "Не бросать мишку", "Выбросить мишку", "Починить мишку", "Подарить мишку"));
                 } else if (text.title.equals("Зайка")) {
                     questionsToAdd.add(new Question(text.id, "Кто бросил зайку?", "Хозяйка", "Девочка", "Мальчик", "Собака"));
                     questionsToAdd.add(new Question(text.id, "Почему зайка промок?", "Под дождём", "В речке", "В луже", "В снегу"));
-                } else if (text.title.equals("Бычок")) {
-                    questionsToAdd.add(new Question(text.id, "Что делает бычок?", "Качается", "Стоит", "Бежит", "Лежит"));
-                    questionsToAdd.add(new Question(text.id, "Чего боится бычок?", "Упасть", "Темноты", "Волка", "Воды"));
-                } else if (text.title.equals("Слон")) {
-                    questionsToAdd.add(new Question(text.id, "Кто не хочет спать?", "Слон", "Бычок", "Мишка", "Зайка"));
-                    questionsToAdd.add(new Question(text.id, "Что делает слон?", "Кивает головой", "Поёт", "Пляшет", "Бегает"));
-                } else if (text.title.equals("Мячик")) {
-                    questionsToAdd.add(new Question(text.id, "Как зовут девочку?", "Таня", "Маша", "Катя", "Оля"));
-                    questionsToAdd.add(new Question(text.id, "Что уронила Таня?", "Мячик", "Куклу", "Книгу", "Ручку"));
+                } else if (text.title.equals("Весна")) {
+                    questionsToAdd.add(new Question(text.id, "Что побежало весной?", "Ручьи", "Реки", "Волны", "Водопады"));
+                    questionsToAdd.add(new Question(text.id, "Кто прилетел?", "Грачи", "Ласточки", "Скворцы", "Соловьи"));
                 } else if (text.title.equals("Котёнок")) {
-                    questionsToAdd.add(new Question(text.id, "Как звали котёнка?", "Васька", "Мурка", "Барсик", "Рыжик"));
-                    questionsToAdd.add(new Question(text.id, "С чем играл котёнок?", "С клубком", "С мячиком", "С бумагой", "С веревкой"));
-                } else if (text.title.equals("Лиса и Волк")) {
-                    questionsToAdd.add(new Question(text.id, "Кто был хитрый?", "Лиса", "Волк", "Оба", "Никто"));
-                    questionsToAdd.add(new Question(text.id, "Что случилось с хвостом волка?", "Примерз", "Отвалился", "Замерз", "Пропал"));
-                } else if (text.title.equals("Лебедь, Рак и Щука")) {
-                    questionsToAdd.add(new Question(text.id, "Что везли герои?", "Воз", "Сани", "Лодку", "Телегу"));
-                    questionsToAdd.add(new Question(text.id, "Кто тянул в воду?", "Щука", "Лебедь", "Рак", "Все вместе"));
-                } else if (text.title.equals("Стрекоза и Муравей")) {
-                    questionsToAdd.add(new Question(text.id, "Что делала Стрекоза летом?", "Пела", "Работала", "Спала", "Играла"));
-                    questionsToAdd.add(new Question(text.id, "К кому пришла Стрекоза зимой?", "К Муравью", "К Жуку", "К Пауку", "К Пчеле"));
+                    questionsToAdd.add(new Question(text.id, "Что делал котёнок?", "Играл с бантиком", "Спал", "Ел", "Пил молоко"));
+                    questionsToAdd.add(new Question(text.id, "Чем закончилась игра?", "Уснул", "Убежал", "Нашёл игрушку", "Заплакал"));
+                } else if (text.title.equals("Берёза")) {
+                    questionsToAdd.add(new Question(text.id, "Чем принакрылась берёза?", "Снегом", "Инеем", "Росой", "Туманом"));
+                    questionsToAdd.add(new Question(text.id, "Какой цвет главный в стихотворении?", "Белый", "Красный", "Синий", "Зеленый"));
+                } else if (text.title.equals("Белые стихи")) {
+                    questionsToAdd.add(new Question(text.id, "Что кружится в воздухе?", "Снег", "Дождь", "Листья", "Птицы"));
+                    questionsToAdd.add(new Question(text.id, "Чем принакрылся лес?", "Шапкой", "Покрывалом", "Ковром", "Пеленой"));
+                } else if (text.title.equals("Зима")) {
+                    questionsToAdd.add(new Question(text.id, "Кто ворчит на весну?", "Зима", "Весна", "Мороз", "Ветер"));
+                    questionsToAdd.add(new Question(text.id, "Чем умылась весна?", "Снегом", "Водой", "Росой", "Дождём"));
+                } else if (text.title.equals("Черемуха")) {
+                    questionsToAdd.add(new Question(text.id, "Что расцвело весной?", "Черемуха", "Сирень", "Яблоня", "Вишня"));
+                    questionsToAdd.add(new Question(text.id, "Что бежит в траве?", "Ручей", "Река", "Волна", "Поток"));
+                } else if (text.title.equals("Утро в горах")) {
+                    questionsToAdd.add(new Question(text.id, "Чем искрится небо?", "Лазурью", "Золотом", "Серебром", "Светом"));
+                    questionsToAdd.add(new Question(text.id, "Что пробудилось в селе?", "Барабан", "Петух", "Колокол", "Песня"));
+                } else if (text.title.equals("Правда всего дороже")) {
+                    questionsToAdd.add(new Question(text.id, "Что разбил мальчик?", "Чашку", "Тарелку", "Вазу", "Стакан"));
+                    questionsToAdd.add(new Question(text.id, "Почему отец не наказал мальчика?", "Сказал правду", "Заплакал", "Спрятался", "Помог отцу"));
+                    questionsToAdd.add(new Question(text.id, "Чему учит этот рассказ?", "Говорить правду", "Быть сильным", "Быть богатым", "Много работать"));
+                } else if (text.title.equals("Два товарища")) {
+                    questionsToAdd.add(new Question(text.id, "Кто напал на товарищей?", "Медведь", "Волк", "Лиса", "Кабан"));
+                    questionsToAdd.add(new Question(text.id, "Что сказал медведь на ухо?", "Не бросай друзей", "Бойся медведя", "Беги быстрее", "Прячься на дереве"));
+                } else if (text.title.equals("Старый дед и внучек")) {
+                    questionsToAdd.add(new Question(text.id, "Почему дед стал обедать за печкой?", "Он разбил чашку", "Он плохо ел", "Он не хотел с ними", "Он заболел"));
+                    questionsToAdd.add(new Question(text.id, "Что делал мальчик из дощечек?", "Лоханку", "Стул", "Стол", "Игрушку"));
+                    questionsToAdd.add(new Question(text.id, "Чему научились родители?", "Уважать стариков", "Работать", "Готовить", "Играть"));
                 }
 
                 if (!questionsToAdd.isEmpty()) {

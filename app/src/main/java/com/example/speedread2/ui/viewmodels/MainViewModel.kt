@@ -39,7 +39,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun getRandomMotivation(): String = listOf(
         "Сегодня отличный день для чтения!",
         "Твой мозг скажет тебе спасибо.",
-        "Давай побьем вчерашний рекорд?",
         "Скорочтение — это суперсила!",
         "Готов к новой тренировке?",
         "Каждая минута чтения делает тебя умнее."

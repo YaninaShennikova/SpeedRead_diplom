@@ -49,6 +49,8 @@ class ReadingActivity : AppCompatActivity() {
     private lateinit var btnSkipWord: Button
     private val mainHandler = Handler(Looper.getMainLooper())
     private var skipButtonRunnable: Runnable? = null
+    private var isSpeaking = false
+    private var previousMatchedCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -109,10 +111,8 @@ class ReadingActivity : AppCompatActivity() {
     }
 
     private fun startSkipButtonTimer() {
-        // Отменяем предыдущий таймер
         skipButtonRunnable?.let { mainHandler.removeCallbacks(it) }
 
-        // Создаем новый таймер
         skipButtonRunnable = Runnable {
             val state = controller.state.value
             val progress = state.progress
@@ -122,7 +122,6 @@ class ReadingActivity : AppCompatActivity() {
             }
         }
 
-        // Запускаем таймер на 4 секунды
         skipButtonRunnable?.let {
             mainHandler.postDelayed(it, 4000)
         }
@@ -243,6 +242,16 @@ class ReadingActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 controller.state.collect { state ->
                     render(state)
+
+                    val isCurrentlySpeaking = state.speechDetected
+                    if (isCurrentlySpeaking && !isSpeaking) {
+                        isSpeaking = true
+                        controller.onSpeechStarted()
+                    } else if (!isCurrentlySpeaking && isSpeaking) {
+                        isSpeaking = false
+                        controller.onSpeechEnded()
+                    }
+
                 }
             }
         }
@@ -262,7 +271,6 @@ class ReadingActivity : AppCompatActivity() {
             val currentWord = if (state.currentWordIndex < totalWords) state.currentWordIndex + 1 else totalWords
             binding.tvProgressSteps.text = getString(R.string.word_progress_format, currentWord, totalWords)
 
-            // Показываем текущее ожидаемое слово
             if (progress.totalMatchedWords < totalWords) {
                 val nextWord = state.tokens[progress.totalMatchedWords].raw
                 binding.tvHint.text = "🎤 Скажите: \"$nextWord\""
@@ -285,7 +293,6 @@ class ReadingActivity : AppCompatActivity() {
                 binding.btnForceFinish.visibility = View.GONE
             }
 
-            // Обновляем время последнего распознавания
             if (state.speechDetected) {
                 lastRecognizedTime = System.currentTimeMillis()
                 cancelSkipButtonTimer()
@@ -315,8 +322,8 @@ class ReadingActivity : AppCompatActivity() {
         val state = controller.state.value
         val matchedWordsCount = state.progress?.matchedTokenIndices?.size ?: 0
 
-        if (matchedWordsCount == 0) {
-            Toast.makeText(this, "Прочитайте хотя бы одно слово, чтобы завершить", Toast.LENGTH_SHORT).show()
+        if (matchedWordsCount < 2) {
+            Toast.makeText(this, "Прочитайте хотя бы 2 слова, чтобы завершить чтение", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -347,6 +354,8 @@ class ReadingActivity : AppCompatActivity() {
         isReadingStarted = true
         readingStartTime = System.currentTimeMillis()
         lastRecognizedTime = System.currentTimeMillis()
+        isSpeaking = false
+        previousMatchedCount = 0
         controller.start()
         startSkipButtonTimer()
     }

@@ -10,8 +10,8 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.Toast
-import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -37,6 +37,9 @@ class ProfileFragment : Fragment() {
     private lateinit var settingsManager: SettingsManager
     private lateinit var db: AppDatabase
 
+    private var isEditing = false
+    private var originalUsername = ""
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -53,6 +56,7 @@ class ProfileFragment : Fragment() {
         setupNavigation()
         setupUsernameEditing()
         observeData()
+        binding.btnLogout.visibility = View.GONE
     }
 
     private fun setupNavigation() {
@@ -60,7 +64,6 @@ class ProfileFragment : Fragment() {
             findNavController().navigate(R.id.action_nav_profile_to_shopFragment)
         }
 
-        // Новая кнопка для всех достижений
         binding.btnAllAchievements.setOnClickListener {
             startActivity(Intent(requireContext(), AchievementsActivity::class.java))
         }
@@ -69,37 +72,56 @@ class ProfileFragment : Fragment() {
     private fun setupUsernameEditing() {
         val etUsername = binding.etUsername
         val ivEdit = binding.ivEditUsername
+        val btnSave = binding.btnSaveUsername
+        val btnCancel = binding.btnCancelUsername
+        val editButtonsLayout = binding.usernameEditButtons
+
         val prefs = requireContext().getSharedPreferences("UserPrefs", Context.MODE_PRIVATE)
         val currentUserId = prefs.getInt("currentUserId", 1)
 
-        // Кнопка редактирования
+        // Изначально кнопки сохранения/отмены скрыты
+        editButtonsLayout.visibility = View.GONE
+
+        // Кнопка редактирования (карандаш)
         ivEdit.setOnClickListener {
+            if (isEditing) return@setOnClickListener
+
+            isEditing = true
+            originalUsername = etUsername.text.toString()
+
             etUsername.isEnabled = true
             etUsername.isFocusable = true
             etUsername.isFocusableInTouchMode = true
             etUsername.requestFocus()
+            etUsername.setSelection(etUsername.text.length)
 
             // Показать клавиатуру
             val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showSoftInput(etUsername, InputMethodManager.SHOW_IMPLICIT)
 
-            // Установить курсор в конец текста
-            etUsername.setSelection(etUsername.text.length)
+            // Скрыть кнопку редактирования, показать кнопки сохранения/отмены
+            ivEdit.visibility = View.GONE
+            editButtonsLayout.visibility = View.VISIBLE
+        }
+
+        // Кнопка сохранения (✅)
+        btnSave.setOnClickListener {
+            saveUsername(etUsername, currentUserId)
+        }
+
+        // Кнопка отмены (❌)
+        btnCancel.setOnClickListener {
+            etUsername.setText(originalUsername)
+            exitEditingMode(etUsername, ivEdit, editButtonsLayout)
+            Toast.makeText(requireContext(), "Изменения отменены", Toast.LENGTH_SHORT).show()
         }
 
         // Сохранение при нажатии Enter
         etUsername.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
+            if (actionId == EditorInfo.IME_ACTION_DONE && isEditing) {
                 saveUsername(etUsername, currentUserId)
                 true
             } else false
-        }
-
-        // Сохранение при потере фокуса
-        etUsername.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                saveUsername(etUsername, currentUserId)
-            }
         }
     }
 
@@ -116,7 +138,6 @@ class ProfileFragment : Fragment() {
             return
         }
 
-        // Сохраняем в БД
         lifecycleScope.launch(Dispatchers.IO) {
             val user = db.userDao().getUserById(userId)
             user?.let {
@@ -125,18 +146,27 @@ class ProfileFragment : Fragment() {
             }
 
             withContext(Dispatchers.Main) {
-                editText.isEnabled = false
-                editText.isFocusable = false
-                editText.isFocusableInTouchMode = false
-                editText.clearFocus()
-
-                // Скрыть клавиатуру
-                val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.hideSoftInputFromWindow(editText.windowToken, 0)
-
+                exitEditingMode(editText, binding.ivEditUsername, binding.usernameEditButtons)
                 Toast.makeText(requireContext(), "Имя обновлено", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    private fun exitEditingMode(editText: EditText, ivEdit: ImageView, editButtonsLayout: View) {
+        isEditing = false
+
+        editText.isEnabled = false
+        editText.isFocusable = false
+        editText.isFocusableInTouchMode = false
+        editText.clearFocus()
+
+        // Скрыть клавиатуру
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(editText.windowToken, 0)
+
+        // Показать кнопку редактирования, скрыть кнопки сохранения/отмены
+        ivEdit.visibility = View.VISIBLE
+        editButtonsLayout.visibility = View.GONE
     }
 
     private fun observeData() {
@@ -146,7 +176,6 @@ class ProfileFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
 
-                // Комбинируем Flow пользователя и Flow аватара
                 launch {
                     combine(
                         db.userDao().getUserByIdFlow(currentUserId),
@@ -160,7 +189,6 @@ class ProfileFragment : Fragment() {
                     }
                 }
 
-                // Отдельно слушаем изменения темы
                 launch {
                     ThemeManager.currentTheme.collect { theme ->
                         applyThemeColors(theme.isDark)
@@ -171,18 +199,18 @@ class ProfileFragment : Fragment() {
     }
 
     private fun updateUserUI(user: com.example.speedread2.database.entities.User, avatarKey: String) {
-        binding.etUsername.setText(user.username)
+        if (!isEditing) {
+            binding.etUsername.setText(user.username)
+        }
         binding.tvLevelLabel.text = "Уровень ${user.level}"
         binding.tvProfileCoins.text = user.coins.toString()
         binding.ivProfileAvatar.setImageResource(getAvatarResource(avatarKey))
 
-        // Синхронизация прогресс-бара и текста опыта
         val xpToNextLevel = user.level * 100
         binding.pbExperience.max = xpToNextLevel
         binding.pbExperience.progress = user.experience
         binding.tvExperienceValue.text = "${user.experience} / $xpToNextLevel XP до уровня ${user.level + 1}"
 
-        // Загрузка статистики скорости
         viewLifecycleOwner.lifecycleScope.launch {
             val stats = withContext(Dispatchers.IO) {
                 db.userStatsDao().getUserStats(user.id)
@@ -191,62 +219,19 @@ class ProfileFragment : Fragment() {
                 binding.tvProfileSpeed.text = "${s.readingSpeed} слов/мин"
             }
         }
-
-        // Проверяем достижения по уровню
-        viewLifecycleOwner.lifecycleScope.launch {
-            checkLevelAchievements(user)
-        }
-    }
-
-    // Проверка достижений, связанных с уровнем (кроме специальных)
-    private suspend fun checkLevelAchievements(user: com.example.speedread2.database.entities.User) {
-        val newlyUnlocked = withContext(Dispatchers.IO) {
-            db.achievementDao().getNewlyUnlockedAchievements(user.id, user.level)
-        }
-
-        newlyUnlocked.forEach { achievement ->
-            // Пропускаем "Книжный червь", "Скорость" и "Супер внимательный"
-            if (achievement.iconKey == "bookworm" ||
-                achievement.iconKey == "speed_demon" ||
-                achievement.iconKey == "attentive") {
-                return@forEach
-            }
-
-            showAchievementDialog(achievement)
-            withContext(Dispatchers.IO) {
-                val currentUser = db.userDao().getUserById(user.id)
-                currentUser?.let {
-                    db.userDao().updateCoins(it.id, it.coins + achievement.rewardCoins)
-                    withContext(Dispatchers.Main) {
-                        binding.tvProfileCoins.text = (it.coins + achievement.rewardCoins).toString()
-                    }
-                }
-                db.achievementDao().insertUserAchievement(
-                    UserAchievement(user.id, achievement.id, System.currentTimeMillis())
-                )
-            }
-        }
-    }
-
-    private fun showAchievementDialog(achievement: com.example.speedread2.database.entities.Achievement) {
-        AlertDialog.Builder(requireContext())
-            .setTitle("🏆 Новое достижение!")
-            .setMessage("${achievement.title}\n${achievement.description}\n\n+${achievement.rewardCoins} 🪙")
-            .setPositiveButton("Отлично!", null)
-            .show()
     }
 
     private fun applyThemeColors(isDark: Boolean) {
         val primaryColor = ThemeHelper.getPrimaryTextColor(binding.root, isDark)
         val secondaryColor = ThemeHelper.getSecondaryTextColor(binding.root, isDark)
 
-        binding.etUsername.setTextColor(primaryColor)
         binding.tvProfileCoins.setTextColor(primaryColor)
         binding.tvLevelLabel.setTextColor(secondaryColor)
         binding.tvExperienceValue.setTextColor(secondaryColor)
+        binding.tvSpeedLabel.setTextColor(secondaryColor)
+        binding.tvProfileSpeed.setTextColor(primaryColor)
 
-        // Цвет карточек
-        val cardColor = if (isDark) android.graphics.Color.parseColor("#CC1E1E1E")
+        val cardColor = if (isDark) android.graphics.Color.parseColor("#1E1E1E")
         else android.graphics.Color.parseColor("#CCFFFFFF")
 
         binding.cardLevel.setCardBackgroundColor(cardColor)

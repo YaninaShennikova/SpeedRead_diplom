@@ -27,6 +27,7 @@ class KaraokeReadingView @JvmOverloads constructor(
     private val wordSpacing = 32f
     private val horizontalPadding = 64f
     private val verticalPadding = 64f
+    private val bottomPadding = 120f  // Добавлен дополнительный отступ снизу
 
     private fun getColorTextPrimary() = if (isDarkTheme) Color.WHITE else Color.parseColor("#0F172A")
     private fun getColorTextSecondary() = if (isDarkTheme) Color.LTGRAY else Color.parseColor("#94A3B8")
@@ -138,12 +139,14 @@ class KaraokeReadingView @JvmOverloads constructor(
         var yCursor = fontSize + verticalPadding
         val lineHeight = fontSize * lineSpacingMultiplier
         val widthLimit = width.toFloat()
+        var maxHeight = yCursor + bottomPadding  // Учитываем дополнительный отступ снизу
 
         for (token in tokens) {
             val wordText = token.raw
             if (wordText == "\n") {
                 xCursor = horizontalPadding
                 yCursor += lineHeight
+                maxHeight = yCursor + bottomPadding
                 continue
             }
 
@@ -151,11 +154,14 @@ class KaraokeReadingView @JvmOverloads constructor(
             if (xCursor + textWidth > widthLimit - horizontalPadding) {
                 xCursor = horizontalPadding
                 yCursor += lineHeight
+                maxHeight = yCursor + bottomPadding
             }
             xCursor += textWidth + wordSpacing
         }
 
-        setMeasuredDimension(width, (yCursor + verticalPadding).toInt())
+        // Добавляем дополнительный отступ для последней строки
+        val finalHeight = (maxHeight + bottomPadding).toInt()
+        setMeasuredDimension(width, finalHeight)
     }
 
     override fun onDraw(canvas: Canvas) {

@@ -81,8 +81,8 @@
 
             <ImageView
                 android:id="@+id/ivCharacter"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
                 android:src="@drawable/stickman_face" />
 
             <TextView

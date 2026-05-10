@@ -34,7 +34,6 @@ public interface AchievementDao {
     @Query("SELECT * FROM achievements WHERE id NOT IN (SELECT achievementId FROM user_achievements WHERE userId = :userId)")
     List<Achievement> getLockedAchievementsForUser(int userId);
 
-    // 👇 НОВЫЙ МЕТОД (нужен для поиска достижения по ключу/иконке)
     @Query("SELECT * FROM achievements WHERE iconKey = :key LIMIT 1")
     Achievement getAchievementByKey(String key);
 }

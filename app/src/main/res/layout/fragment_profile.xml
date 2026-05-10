@@ -23,7 +23,8 @@
                 app:cardCornerRadius="70dp"
                 app:cardElevation="0dp"
                 app:strokeWidth="3dp"
-                app:strokeColor="@color/primary">
+                app:strokeColor="@color/primary"
+                app:cardBackgroundColor="@color/white">
                 <ImageView
                     android:id="@+id/ivProfileAvatar"
                     android:layout_width="match_parent"
@@ -35,42 +36,82 @@
 
         </FrameLayout>
 
-        <!-- Имя пользователя с редактированием -->
-        <LinearLayout
+        <!-- 🔥 КАРТОЧКА ДЛЯ ИМЕНИ ПОЛЬЗОВАТЕЛЯ (белый фон, серая обводка, чёрный текст) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardUsername"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            app:cardCornerRadius="32dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="#888888"
+            app:cardBackgroundColor="@color/white">
 
-            <EditText
-                android:id="@+id/etUsername"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Ученик"
-                android:textAppearance="@style/TextAppearance.Material3.HeadlineMedium"
-                android:textStyle="bold"
-                android:background="@android:color/transparent"
-                android:padding="4dp"
-                android:enabled="false"
-                android:focusable="false"
-                android:clickable="true"
-                android:cursorVisible="false"
-                android:focusableInTouchMode="false"
-                android:inputType="textPersonName"
-                android:imeOptions="actionDone" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp">
+
+                <EditText
+                    android:id="@+id/etUsername"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Ученик"
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:background="@android:color/transparent"
+                    android:padding="4dp"
+                    android:enabled="false"
+                    android:focusable="false"
+                    android:clickable="true"
+                    android:cursorVisible="false"
+                    android:focusableInTouchMode="false"
+                    android:inputType="textPersonName"
+                    android:imeOptions="actionDone" />
+
+                <ImageView
+                    android:id="@+id/ivEditUsername"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_edit"
+                    app:tint="@color/primary" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Кнопки сохранения/отмены -->
+        <LinearLayout
+            android:id="@+id/usernameEditButtons"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            android:layout_marginTop="8dp">
 
             <ImageView
-                android:id="@+id/ivEditUsername"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:id="@+id/btnSaveUsername"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:src="@drawable/ic_check"
+                app:tint="@color/accent_success" />
+
+            <ImageView
+                android:id="@+id/btnCancelUsername"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_marginStart="8dp"
-                android:src="@drawable/ic_edit"
-                app:tint="@color/primary" />
+                android:src="@drawable/ic_close"
+                app:tint="@color/accent_error" />
 
         </LinearLayout>
 
-        <!-- Level Info -->
+        <!-- Карточка уровня -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardLevel"
             android:layout_width="match_parent"
@@ -78,8 +119,8 @@
             android:layout_marginTop="24dp"
             app:cardCornerRadius="24dp"
             app:cardElevation="0dp"
-            app:strokeWidth="1.5dp"
-            app:strokeColor="@color/stroke_soft"
+            app:strokeWidth="1dp"
+            app:strokeColor="#888888"
             app:cardBackgroundColor="@color/white">
 
             <LinearLayout
@@ -126,20 +167,21 @@
             android:layout_marginTop="16dp"
             android:columnCount="2">
 
+            <!-- Карточка монет -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardCoinsStat"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="120dp"
                 android:layout_columnWeight="1"
                 android:layout_margin="8dp"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="1.5dp"
-                app:strokeColor="@color/stroke_soft"
+                app:strokeWidth="1dp"
+                app:strokeColor="#888888"
                 app:cardBackgroundColor="@color/white">
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:padding="16dp">
@@ -152,7 +194,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="100"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                        android:textColor="@color/coin_gold"
+                        android:textSize="24sp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/tvCoinsLabel"
@@ -164,18 +207,19 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Кнопка магазина (фиолетовая обводка) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/btnGoToShop"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="120dp"
                 android:layout_columnWeight="1"
                 android:layout_margin="8dp"
                 android:clickable="true"
                 android:focusable="true"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="1.5dp"
-                app:strokeColor="@color/primary_light"
+                app:strokeWidth="2dp"
+                app:strokeColor="@color/primary"
                 app:cardBackgroundColor="@color/primary_soft">
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -208,7 +252,7 @@
 
         </GridLayout>
 
-        <!-- Reading Speed Card -->
+        <!-- Карточка скорости -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSpeed"
             android:layout_width="match_parent"
@@ -216,8 +260,8 @@
             android:layout_marginTop="8dp"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
-            app:strokeWidth="1.5dp"
-            app:strokeColor="@color/stroke_soft"
+            app:strokeWidth="1dp"
+            app:strokeColor="#888888"
             app:cardBackgroundColor="@color/white">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -248,7 +292,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0 слов/мин"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                        android:textColor="@color/text_primary"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
@@ -299,16 +344,17 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-<!--        &lt;!&ndash; Logout Button &ndash;&gt;-->
-<!--        <com.google.android.material.button.MaterialButton-->
-<!--            android:id="@+id/btnLogout"-->
-<!--            style="@style/Widget.Material3.Button.TextButton"-->
-<!--            android:layout_width="match_parent"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:layout_marginTop="32dp"-->
-<!--            android:layout_marginBottom="32dp"-->
-<!--            android:text="ВЫЙТИ ИЗ АККАУНТА"-->
-<!--            android:textColor="@color/accent_error" />-->
+        <!-- Logout Button (скрыт) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLogout"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:layout_marginBottom="32dp"
+            android:text="ВЫЙТИ ИЗ АККАУНТА"
+            android:textColor="@color/accent_error"
+            android:visibility="gone" />
 
     </LinearLayout>
 </ScrollView>
